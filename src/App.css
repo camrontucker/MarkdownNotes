@@ -882,3 +882,12 @@ body.resizing {
 .dialog-actions button:hover { background: var(--bg-hover); }
 .dialog-actions button.danger { border-color: var(--danger); background: var(--danger); color: #fff; }
 .dialog-actions button.danger:hover { filter: brightness(0.92); }
+
+.editor-pane[hidden] {
+  display: none;
+}
+
+.tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

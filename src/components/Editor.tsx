@@ -40,6 +40,8 @@ const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
 export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useState(true);
+  // The editor stays mounted while hidden: toolbar commands run through its view.
+  const [editorVisible, setEditorVisible] = useState(true);
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const [hoveredCell, setHoveredCell] = useState<HTMLTableCellElement | null>(null);
@@ -68,7 +70,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
   useEffect(() => {
     const preview = previewRef.current;
-    if (preview && document.activeElement !== preview) preview.innerHTML = html;
+    if (preview && (document.activeElement !== preview || returnToPreview.current)) preview.innerHTML = html;
     // After a toolbar command started from the preview, hand the caret back to it.
     const view = editorRef.current?.view;
     if (preview && view && returnToPreview.current) {
@@ -109,9 +111,19 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   return (
     <div className="editor-area">
       <Toolbar blockLabel={blockTypeOf(cursor.text)} onRun={run}>
+        {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
+        <button
+          className={`tool-btn ${editorVisible ? 'open' : ''}`}
+          title={editorVisible ? 'Hide markdown editor' : 'Show markdown editor'}
+          disabled={editorVisible && !previewVisible}
+          onClick={() => setEditorVisible((v) => !v)}
+        >
+          <Icon name="code" />
+        </button>
         <button
           className={`tool-btn ${previewVisible ? 'open' : ''}`}
           title={previewVisible ? 'Hide preview' : 'Show preview'}
+          disabled={previewVisible && !editorVisible}
           onClick={() => setPreviewVisible((v) => !v)}
         >
           <Icon name="eye" />
@@ -119,7 +131,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
       </Toolbar>
       <div className="editor-panes">
-        <div className="editor-pane">
+        <div className="editor-pane" hidden={!editorVisible}>
           <div className="editor-scroll">
             <CodeMirror
               ref={editorRef}
@@ -137,10 +149,12 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
         </div>
         {previewVisible && (
           <>
-            <ResizeHandle width={previewWidth} min={240} max={1000} direction={-1} onResize={setPreviewWidth} />
+            {editorVisible && (
+              <ResizeHandle width={previewWidth} min={240} max={1000} direction={-1} onResize={setPreviewWidth} />
+            )}
             <div
               className="preview-pane"
-              style={{ width: previewWidth }}
+              style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}
               onMouseMove={trackHoveredCell}
               onMouseLeave={() => setHoveredCell(null)}
             >
