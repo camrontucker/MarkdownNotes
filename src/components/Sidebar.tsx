@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getAncestorIds } from '../folderTree';
 import type { Folder, Note } from '../types';
 
 type DragPayload = { type: 'note' | 'folder'; id: string };
@@ -63,6 +64,16 @@ export function Sidebar({
   const [renameValue, setRenameValue] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
+  const activeAncestorFolderIds = (() => {
+    const ids = new Set<string>();
+    const activeFolderId = notes.find((n) => n.id === activeId)?.folderId ?? null;
+    if (activeFolderId) {
+      ids.add(activeFolderId);
+      for (const id of getAncestorIds(folders, activeFolderId)) ids.add(id);
+    }
+    return ids;
+  })();
+
   function flattenTree(): { type: 'folder' | 'note'; id: string; depth: number }[] {
     const result: { type: 'folder' | 'note'; id: string; depth: number }[] = [];
     function walk(parentId: string | null, depth: number) {
@@ -110,7 +121,7 @@ export function Sidebar({
                     onToggleCollapsed();
                   }}
                 >
-                  📁
+                  {activeAncestorFolderIds.has(item.id) ? '📂' : '📁'}
                 </button>
               );
             }
@@ -223,7 +234,9 @@ export function Sidebar({
           onDrop={(e) => handleDropOn(folder.id, e)}
         >
           <span className="folder-disclosure">{isOpen ? '▾' : '▸'}</span>
-          <span className="item-icon folder-icon">📁</span>
+          <span className="item-icon folder-icon">
+            {activeAncestorFolderIds.has(folder.id) ? '📂' : '📁'}
+          </span>
           {renamingId === folder.id ? (
             <input
               className="folder-rename-input"
