@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Folder, Note } from '../types';
 
+type DragPayload = { type: 'note' | 'folder'; id: string };
+
 interface SidebarProps {
   notes: Note[];
   folders: Folder[];
@@ -9,7 +11,8 @@ interface SidebarProps {
   onNew: (folderId: string | null) => void;
   onDelete: (id: string) => void;
   onMoveNote: (noteId: string, folderId: string | null) => void;
-  onNewFolder: () => string;
+  onMoveFolder: (folderId: string, targetFolderId: string | null) => void;
+  onNewFolder: (parentId: string | null) => string;
   onRenameFolder: (id: string, name: string) => void;
   onDeleteFolder: (id: string) => void;
   collapsed: boolean;
@@ -25,48 +28,19 @@ function previewFor(note: Note): string {
   return firstLine.replace(/^#+\s*/, '').slice(0, 60);
 }
 
-interface NoteRowProps {
-  note: Note;
-  active: boolean;
-  folders: Folder[];
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  onMoveNote: (noteId: string, folderId: string | null) => void;
+function initialFor(note: Note): string {
+  const t = titleFor(note).trim();
+  return t.charAt(0).toUpperCase();
 }
 
-function NoteRow({ note, active, folders, onSelect, onDelete, onMoveNote }: NoteRowProps) {
-  return (
-    <div className={`note-item ${active ? 'active' : ''}`} onClick={() => onSelect(note.id)}>
-      <div className="note-item-text">
-        <div className="note-item-title">{titleFor(note)}</div>
-        <div className="note-item-preview">{previewFor(note)}</div>
-      </div>
-      <select
-        className="move-select"
-        title="Move to folder"
-        value={note.folderId ?? ''}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => onMoveNote(note.id, e.target.value || null)}
-      >
-        <option value="">No folder</option>
-        {folders.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-      </select>
-      <button
-        className="delete-btn"
-        title="Delete note"
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete(note.id);
-        }}
-      >
-        ×
-      </button>
-    </div>
-  );
+function readPayload(e: React.DragEvent): DragPayload | null {
+  try {
+    const raw = e.dataTransfer.getData('application/json');
+    if (!raw) return null;
+    return JSON.parse(raw) as DragPayload;
+  } catch {
+    return null;
+  }
 }
 
 export function Sidebar({
@@ -77,6 +51,7 @@ export function Sidebar({
   onNew,
   onDelete,
   onMoveNote,
+  onMoveFolder,
   onNewFolder,
   onRenameFolder,
   onDeleteFolder,
@@ -86,6 +61,7 @@ export function Sidebar({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   if (collapsed) {
     return (
@@ -99,9 +75,6 @@ export function Sidebar({
       </div>
     );
   }
-
-  const sortedFolders = [...folders].sort((a, b) => a.name.localeCompare(b.name));
-  const rootNotes = notes.filter((n) => !n.folderId).sort((a, b) => b.updatedAt - a.updatedAt);
 
   function toggleFolder(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -119,6 +92,158 @@ export function Sidebar({
     setRenamingId(null);
   }
 
+  function handleDropOn(targetFolderId: string | null, e: React.DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverId(null);
+    const payload = readPayload(e);
+    if (!payload) return;
+    if (payload.type === 'note') onMoveNote(payload.id, targetFolderId);
+    else if (payload.id !== targetFolderId) onMoveFolder(payload.id, targetFolderId);
+  }
+
+  function renderNote(note: Note, depth: number) {
+    return (
+      <div
+        key={note.id}
+        className={`note-item ${note.id === activeId ? 'active' : ''}`}
+        style={{ paddingLeft: 12 + depth * 18 }}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData('application/json', JSON.stringify({ type: 'note', id: note.id }));
+          e.dataTransfer.effectAllowed = 'move';
+        }}
+        onClick={() => onSelect(note.id)}
+      >
+        <span className="item-icon note-icon">{initialFor(note)}</span>
+        <div className="note-item-text">
+          <div className="note-item-title">{titleFor(note)}</div>
+          <div className="note-item-preview">{previewFor(note)}</div>
+        </div>
+        <button
+          className="delete-btn"
+          title="Delete note"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(note.id);
+          }}
+        >
+          ×
+        </button>
+      </div>
+    );
+  }
+
+  function renderFolder(folder: Folder, depth: number): React.ReactNode {
+    const isOpen = expanded[folder.id] ?? true;
+    const childFolders = folders
+      .filter((f) => f.parentId === folder.id)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const childNotes = notes
+      .filter((n) => n.folderId === folder.id)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const isEmpty = isOpen && childFolders.length === 0 && childNotes.length === 0;
+
+    return (
+      <div key={folder.id} className="folder-group">
+        <div
+          className={`folder-header ${dragOverId === folder.id ? 'drag-over' : ''}`}
+          style={{ paddingLeft: 10 + depth * 18 }}
+          onClick={() => toggleFolder(folder.id)}
+          draggable
+          onDragStart={(e) => {
+            e.stopPropagation();
+            e.dataTransfer.setData('application/json', JSON.stringify({ type: 'folder', id: folder.id }));
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDragOverId(folder.id);
+          }}
+          onDragLeave={() => setDragOverId((cur) => (cur === folder.id ? null : cur))}
+          onDrop={(e) => handleDropOn(folder.id, e)}
+        >
+          <span className="folder-disclosure">{isOpen ? '▾' : '▸'}</span>
+          <span className="item-icon folder-icon">📁</span>
+          {renamingId === folder.id ? (
+            <input
+              className="folder-rename-input"
+              autoFocus
+              value={renameValue}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitRename();
+                if (e.key === 'Escape') setRenamingId(null);
+              }}
+            />
+          ) : (
+            <span
+              className="folder-name"
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                startRename(folder);
+              }}
+            >
+              {folder.name}
+            </span>
+          )}
+          <span className="folder-actions">
+            <button
+              className="icon-btn"
+              title="New subfolder"
+              onClick={(e) => {
+                e.stopPropagation();
+                const id = onNewFolder(folder.id);
+                setExpanded((prev) => ({ ...prev, [folder.id]: true, [id]: true }));
+                setRenamingId(id);
+                setRenameValue('New Folder');
+              }}
+            >
+              🗀
+            </button>
+            <button
+              className="icon-btn"
+              title="New note in folder"
+              onClick={(e) => {
+                e.stopPropagation();
+                onNew(folder.id);
+              }}
+            >
+              +
+            </button>
+            <button
+              className="icon-btn"
+              title="Delete folder"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteFolder(folder.id);
+              }}
+            >
+              ×
+            </button>
+          </span>
+        </div>
+        {isOpen && (
+          <>
+            {childFolders.map((f) => renderFolder(f, depth + 1))}
+            {childNotes.map((n) => renderNote(n, depth + 1))}
+          </>
+        )}
+        {isEmpty && (
+          <div className="empty-state folder-empty" style={{ paddingLeft: 16 + (depth + 1) * 18 }}>
+            Empty
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const rootFolders = folders.filter((f) => f.parentId === null).sort((a, b) => a.name.localeCompare(b.name));
+  const rootNotes = notes.filter((n) => !n.folderId).sort((a, b) => b.updatedAt - a.updatedAt);
+
   return (
     <div className="sidebar">
       <div className="sidebar-header">
@@ -130,7 +255,7 @@ export function Sidebar({
           <button
             className="collapse-toggle-btn"
             onClick={() => {
-              const id = onNewFolder();
+              const id = onNewFolder(null);
               setExpanded((prev) => ({ ...prev, [id]: true }));
               setRenamingId(id);
               setRenameValue('New Folder');
@@ -144,95 +269,20 @@ export function Sidebar({
           </button>
         </div>
       </div>
-      <div className="note-list">
-        {sortedFolders.map((folder) => {
-          const folderNotes = notes
-            .filter((n) => n.folderId === folder.id)
-            .sort((a, b) => b.updatedAt - a.updatedAt);
-          const isOpen = expanded[folder.id] ?? true;
-          return (
-            <div key={folder.id} className="folder-group">
-              <div className="folder-header" onClick={() => toggleFolder(folder.id)}>
-                <span className="folder-disclosure">{isOpen ? '▾' : '▸'}</span>
-                {renamingId === folder.id ? (
-                  <input
-                    className="folder-rename-input"
-                    autoFocus
-                    value={renameValue}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onBlur={commitRename}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') commitRename();
-                      if (e.key === 'Escape') setRenamingId(null);
-                    }}
-                  />
-                ) : (
-                  <span
-                    className="folder-name"
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      startRename(folder);
-                    }}
-                  >
-                    {folder.name}
-                  </span>
-                )}
-                <span className="folder-actions">
-                  <button
-                    className="icon-btn"
-                    title="New note in folder"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNew(folder.id);
-                    }}
-                  >
-                    +
-                  </button>
-                  <button
-                    className="icon-btn"
-                    title="Delete folder"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteFolder(folder.id);
-                    }}
-                  >
-                    ×
-                  </button>
-                </span>
-              </div>
-              {isOpen &&
-                folderNotes.map((note) => (
-                  <NoteRow
-                    key={note.id}
-                    note={note}
-                    active={note.id === activeId}
-                    folders={folders}
-                    onSelect={onSelect}
-                    onDelete={onDelete}
-                    onMoveNote={onMoveNote}
-                  />
-                ))}
-              {isOpen && folderNotes.length === 0 && <div className="empty-state folder-empty">No notes</div>}
-            </div>
-          );
-        })}
-
-        {rootNotes.length === 0 && sortedFolders.length === 0 && (
+      <div
+        className={`note-list ${dragOverId === 'root' ? 'drag-over' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOverId('root');
+        }}
+        onDragLeave={() => setDragOverId((cur) => (cur === 'root' ? null : cur))}
+        onDrop={(e) => handleDropOn(null, e)}
+      >
+        {rootFolders.length === 0 && rootNotes.length === 0 && (
           <div className="empty-state">No notes yet</div>
         )}
-
-        {rootNotes.map((note) => (
-          <NoteRow
-            key={note.id}
-            note={note}
-            active={note.id === activeId}
-            folders={folders}
-            onSelect={onSelect}
-            onDelete={onDelete}
-            onMoveNote={onMoveNote}
-          />
-        ))}
+        {rootFolders.map((f) => renderFolder(f, 0))}
+        {rootNotes.map((n) => renderNote(n, 0))}
       </div>
     </div>
   );

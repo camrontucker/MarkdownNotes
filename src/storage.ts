@@ -22,7 +22,8 @@ export function loadFolders(): Folder[] {
   const raw = localStorage.getItem(FOLDERS_KEY);
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as Folder[];
+    const parsed = JSON.parse(raw) as Folder[];
+    return parsed.map((f) => ({ parentId: null, ...f }));
   } catch {
     return [];
   }

@@ -4,6 +4,7 @@ import { Sidebar } from './components/Sidebar';
 import { Editor } from './components/Editor';
 import { loadFolders, loadNotes, saveFolders, saveNotes } from './storage';
 import { useTheme } from './useTheme';
+import { wouldCreateCycle } from './folderTree';
 import type { Folder, Note } from './types';
 import './App.css';
 
@@ -68,6 +69,11 @@ function App() {
     setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, folderId } : n)));
   }
 
+  function handleMoveFolder(folderId: string, targetFolderId: string | null) {
+    if (wouldCreateCycle(folders, folderId, targetFolderId)) return;
+    setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, parentId: targetFolderId } : f)));
+  }
+
   function handleContentChange(content: string) {
     if (!activeId) return;
     setNotes((prev) =>
@@ -79,8 +85,8 @@ function App() {
     );
   }
 
-  function handleNewFolder() {
-    const folder: Folder = { id: uuidv4(), name: 'New Folder', createdAt: Date.now() };
+  function handleNewFolder(parentId: string | null) {
+    const folder: Folder = { id: uuidv4(), name: 'New Folder', parentId, createdAt: Date.now() };
     setFolders((prev) => [...prev, folder]);
     return folder.id;
   }
@@ -90,8 +96,12 @@ function App() {
   }
 
   function handleDeleteFolder(id: string) {
-    setFolders((prev) => prev.filter((f) => f.id !== id));
-    setNotes((prev) => prev.map((n) => (n.folderId === id ? { ...n, folderId: null } : n)));
+    const folder = folders.find((f) => f.id === id);
+    const parentId = folder?.parentId ?? null;
+    setFolders((prev) =>
+      prev.filter((f) => f.id !== id).map((f) => (f.parentId === id ? { ...f, parentId } : f))
+    );
+    setNotes((prev) => prev.map((n) => (n.folderId === id ? { ...n, folderId: parentId } : n)));
   }
 
   return (
@@ -104,6 +114,7 @@ function App() {
         onNew={handleNew}
         onDelete={handleDelete}
         onMoveNote={handleMoveNote}
+        onMoveFolder={handleMoveFolder}
         onNewFolder={handleNewFolder}
         onRenameFolder={handleRenameFolder}
         onDeleteFolder={handleDeleteFolder}
