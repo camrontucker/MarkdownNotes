@@ -13,6 +13,22 @@ function deriveTitle(content: string): string {
   return firstLine.replace(/^#+\s*/, '').trim().slice(0, 80);
 }
 
+function withRenamedHeading(content: string, newTitle: string): string {
+  const lines = content.split('\n');
+  const firstNonEmptyIndex = lines.findIndex((l) => l.trim().length > 0);
+  if (firstNonEmptyIndex === -1) {
+    return `# ${newTitle}\n\n${content}`;
+  }
+  const line = lines[firstNonEmptyIndex];
+  const headingMatch = line.match(/^(#+\s*)/);
+  if (headingMatch) {
+    lines[firstNonEmptyIndex] = `${headingMatch[1]}${newTitle}`;
+  } else {
+    lines.splice(firstNonEmptyIndex, 0, `# ${newTitle}`, '');
+  }
+  return lines.join('\n');
+}
+
 function makeNote(folderId: string | null): Note {
   const now = Date.now();
   return {
@@ -69,6 +85,16 @@ function App() {
     setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, folderId } : n)));
   }
 
+  function handleRenameNote(id: string, newTitle: string) {
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === id
+          ? { ...n, content: withRenamedHeading(n.content, newTitle), title: newTitle, updatedAt: Date.now() }
+          : n
+      )
+    );
+  }
+
   function handleMoveFolder(folderId: string, targetFolderId: string | null) {
     if (wouldCreateCycle(folders, folderId, targetFolderId)) return;
     setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, parentId: targetFolderId } : f)));
@@ -114,6 +140,7 @@ function App() {
         onNew={handleNew}
         onDelete={handleDelete}
         onMoveNote={handleMoveNote}
+        onRenameNote={handleRenameNote}
         onMoveFolder={handleMoveFolder}
         onNewFolder={handleNewFolder}
         onRenameFolder={handleRenameFolder}
