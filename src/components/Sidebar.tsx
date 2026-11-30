@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { childrenOf, flattenTree, pathTo, wouldCreateCycle } from '../folderTree';
+import { childrenOf, flattenTree, pathTo, refOf, wouldCreateCycle } from '../folderTree';
 import { initialOf, titleOf } from '../noteText';
 import type { Folder, ItemRef, Note } from '../types';
 import { CollapsedRail } from './CollapsedRail';
@@ -9,6 +9,13 @@ import { RenameInput } from './RenameInput';
 
 /** A folder id, or null for the top level. */
 type Target = string | null;
+
+/** Where a dragged item would land: in `parent` at `index` (the end when omitted), shown beside a row or on a folder. */
+interface Drop {
+  parent: Target;
+  index?: number;
+  beside?: { ref: ItemRef; position: 'before' | 'after' };
+}
 
 interface SidebarProps {
   notes: Note[];
@@ -21,7 +28,7 @@ interface SidebarProps {
   onCreateNote: (folderId: Target) => void;
   onCreateFolder: (parentId: Target) => string;
   onRename: (item: ItemRef, name: string) => void;
-  onMove: (item: ItemRef, target: Target) => void;
+  onMove: (item: ItemRef, target: Target, index?: number) => void;
   onDelete: (item: ItemRef) => void;
 }
 
@@ -55,7 +62,7 @@ export function Sidebar({
   const [menu, setMenu] = useState<{ item: ItemRef; x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState<ItemRef | null>(null);
   // undefined: the pointer isn't over any drop target.
-  const [hover, setHover] = useState<Target | undefined>(undefined);
+  const [hover, setHover] = useState<Drop | undefined>(undefined);
   const closeMenu = useCallback(() => setMenu(null), []);
 
   const noteById = new Map(notes.map((n) => [n.id, n]));
@@ -137,33 +144,72 @@ export function Sidebar({
     };
   }
 
-  function dropZone(target: Target) {
+  function dropHandlers(dropAt: (e: React.DragEvent) => Drop) {
     return {
       onDragOver: (e: React.DragEvent) => {
         e.stopPropagation();
-        if (canDrop(target)) e.preventDefault();
-        setHover(target);
+        const drop = dropAt(e);
+        if (canDrop(drop.parent)) e.preventDefault();
+        setHover(drop);
       },
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        if (dragging) onMove(dragging, target);
+        const drop = dropAt(e);
+        if (dragging && canDrop(drop.parent)) onMove(dragging, drop.parent, drop.index);
         endDrag();
       },
     };
   }
 
+  /** Dropping on empty space in a folder (or the list) moves the item to its end. */
+  const dropZone = (target: Target) => dropHandlers(() => ({ parent: target }));
+
+  /**
+   * Dropping on a row places the item above or below it by pointer height; the middle of a
+   * folder row moves it inside (first if the folder is open, so it lands where it's shown).
+   */
+  function rowDrop(item: ItemRef, parent: Target, folderOpen?: boolean) {
+    return dropHandlers((e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const fraction = (e.clientY - rect.top) / rect.height;
+      const isFolder = item.type === 'folder';
+      const position =
+        !isFolder ? (fraction < 0.5 ? 'before' : 'after')
+        : fraction < 0.3 ? 'before'
+        : fraction > 0.7 && !folderOpen ? 'after'
+        : 'into';
+      if (position === 'into') return { parent: item.id, index: folderOpen ? 0 : undefined };
+      const siblings = childrenOf(folders, notes, parent)
+        .map(refOf)
+        .filter((ref) => ref.id !== dragging?.id);
+      const at = siblings.findIndex((ref) => ref.id === item.id);
+      const index = at === -1 ? undefined : at + (position === 'after' ? 1 : 0);
+      return { parent, index, beside: { ref: item, position } };
+    });
+  }
+
   function dropClass(target: Target): string {
-    if (!dragging || hover !== target) return '';
+    if (!dragging || !hover || hover.beside || hover.parent !== target) return '';
     return canDrop(target) ? 'drop-target' : 'drop-invalid';
+  }
+
+  function besideClass(id: string): string {
+    if (!dragging || hover?.beside?.ref.id !== id) return '';
+    return `drop-${hover.beside.position}`;
   }
 
   function dropStatus(item: ItemRef): { tone: string; message: string } {
     const name = `“${nameOf(item)}”`;
-    if (hover === undefined) return { tone: '', message: `Moving ${name} — drop on a folder` };
-    if (!canDrop(hover)) return { tone: 'invalid', message: `Can’t move ${name} into itself` };
-    const where = hover === null ? 'top level' : folderById.get(hover)?.name;
-    if (parentOf(item) === hover) return { tone: 'noop', message: `${name} is already in ${where}` };
+    if (hover === undefined) return { tone: '', message: `Moving ${name} — drop on a folder or between items` };
+    if (!canDrop(hover.parent)) return { tone: 'invalid', message: `Can’t move ${name} into itself` };
+    if (hover.beside) {
+      const where = hover.beside.position === 'before' ? 'above' : 'below';
+      return { tone: 'valid', message: `Move ${name} ${where} “${nameOf(hover.beside.ref)}”` };
+    }
+    const where = hover.parent === null ? 'top level' : folderById.get(hover.parent)?.name;
+    if (parentOf(item) === hover.parent && hover.index === undefined)
+      return { tone: 'noop', message: `${name} is already in ${where}` };
     return { tone: 'valid', message: `Move ${name} → ${where}` };
   }
 
@@ -208,11 +254,11 @@ export function Sidebar({
     return (
       <div
         key={note.id}
-        className={`note-item ${active ? 'active' : ''} ${dragging?.id === note.id ? 'dragging' : ''}`}
+        className={`note-item ${active ? 'active' : ''} ${dragging?.id === note.id ? 'dragging' : ''} ${besideClass(note.id)}`}
         style={indent(depth)}
         onClick={() => onSelect(note.id)}
         {...itemProps(item)}
-        {...dropZone(note.folderId)}
+        {...rowDrop(item, note.folderId)}
       >
         <span className={`note-icon ${active ? 'active' : ''}`}>{initialOf(note.content)}</span>
         {renaming?.id === note.id ? (
@@ -231,10 +277,11 @@ export function Sidebar({
     return (
       <div key={folder.id} className={`folder-group ${dropClass(folder.id)}`} {...dropZone(folder.id)}>
         <div
-          className={`folder-header ${dragging?.id === folder.id ? 'dragging' : ''}`}
+          className={`folder-header ${dragging?.id === folder.id ? 'dragging' : ''} ${besideClass(folder.id)}`}
           style={indent(depth)}
           onClick={() => toggleFolder(folder.id)}
           {...itemProps(item)}
+          {...rowDrop(item, folder.parentId, open)}
         >
           <span className="folder-disclosure">{open ? '▾' : '▸'}</span>
           <span className="folder-icon">
@@ -262,7 +309,7 @@ export function Sidebar({
 
   function renderChildren(parentId: Target, depth: number): ReactNode {
     const children = childrenOf(folders, notes, parentId);
-    if (children.folders.length + children.notes.length === 0) {
+    if (children.length === 0) {
       return (
         <div className="empty-state" style={indent(depth)}>
           {parentId ? 'Empty' : 'No notes yet'}
@@ -271,8 +318,9 @@ export function Sidebar({
     }
     return (
       <>
-        {children.folders.map((f) => renderFolder(f, depth))}
-        {children.notes.map((n) => renderNote(n, depth))}
+        {children.map((entry) =>
+          entry.type === 'folder' ? renderFolder(entry.folder, depth) : renderNote(entry.note, depth)
+        )}
       </>
     );
   }

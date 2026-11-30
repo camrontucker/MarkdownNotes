@@ -4,7 +4,7 @@ import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
 import { ThemeToggle } from './components/ThemeToggle';
-import { wouldCreateCycle } from './folderTree';
+import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
 import { useStoredList, useStoredNumber } from './storage';
 import type { Folder, ItemRef, Note } from './types';
@@ -13,8 +13,11 @@ import './App.css';
 
 function newNote(folderId: string | null): Note {
   const now = Date.now();
-  return { id: crypto.randomUUID(), content: '# Untitled\n\n', folderId, createdAt: now, updatedAt: now };
+  return { id: crypto.randomUUID(), content: '# Untitled\n\n', folderId, createdAt: now, updatedAt: now, order: firstOrder() };
 }
+
+/** An order below any assigned so far (those count up from 0), so new items appear first. */
+const firstOrder = () => -Date.now();
 
 function patchById<T extends { id: string }>(list: T[], id: string, patch: Partial<T>): T[] {
   return list.map((item) => (item.id === id ? { ...item, ...patch } : item));
@@ -57,7 +60,7 @@ function App() {
   }
 
   function createFolder(parentId: string | null): string {
-    const folder: Folder = { id: crypto.randomUUID(), name: 'New Folder', parentId, createdAt: Date.now() };
+    const folder: Folder = { id: crypto.randomUUID(), name: 'New Folder', parentId, createdAt: Date.now(), order: firstOrder() };
     setFolders((prev) => [...prev, folder]);
     return folder.id;
   }
@@ -67,10 +70,18 @@ function App() {
     else editNote(item.id, withTitle(notes.find((n) => n.id === item.id)?.content ?? '', name));
   }
 
-  function move(item: ItemRef, target: string | null) {
-    if (item.type === 'note') setNotes((prev) => patchById(prev, item.id, { folderId: target }));
-    else if (!wouldCreateCycle(folders, item.id, target))
-      setFolders((prev) => patchById(prev, item.id, { parentId: target }));
+  /** Moves an item into `target` at `index` among its children (the end when omitted). */
+  function move(item: ItemRef, target: string | null, index?: number) {
+    if (item.type === 'folder' && wouldCreateCycle(folders, item.id, target)) return;
+    const orders = placeAt(folders, notes, item, target, index);
+    const reorder = <T extends { id: string; order?: number }>(list: T[], parentKey: keyof T) =>
+      list.map((entry) => {
+        if (!orders.has(entry.id)) return entry;
+        const moved = entry.id === item.id ? { [parentKey]: target } : {};
+        return { ...entry, ...moved, order: orders.get(entry.id) };
+      });
+    setNotes((prev) => reorder(prev, 'folderId'));
+    setFolders((prev) => reorder(prev, 'parentId'));
   }
 
   function remove(item: ItemRef) {

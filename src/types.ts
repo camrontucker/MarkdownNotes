@@ -4,6 +4,8 @@ export interface Note {
   folderId: string | null;
   createdAt: number;
   updatedAt: number;
+  /** Position among its siblings; unset items follow ordered ones (see childrenOf). */
+  order?: number;
 }
 
 export interface Folder {
@@ -11,6 +13,7 @@ export interface Folder {
   name: string;
   parentId: string | null;
   createdAt: number;
+  order?: number;
 }
 
 export type ItemRef = { type: 'note' | 'folder'; id: string };
