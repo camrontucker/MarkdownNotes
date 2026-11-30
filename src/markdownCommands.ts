@@ -1,3 +1,4 @@
+import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 function wrapSelection(view: EditorView, before: string, after: string = before) {
@@ -8,8 +9,8 @@ function wrapSelection(view: EditorView, before: string, after: string = before)
     return {
       changes: { from: range.from, to: range.to, insert },
       range: selectedText
-        ? state.selection.range(range.from + before.length, range.from + before.length + selectedText.length)
-        : state.selection.range(range.from + before.length),
+        ? EditorSelection.range(range.from + before.length, range.from + before.length + selectedText.length)
+        : EditorSelection.cursor(range.from + before.length),
     };
   });
   view.dispatch(changes);
@@ -25,7 +26,10 @@ function togglePrefix(view: EditorView, prefix: string) {
     const delta = hasPrefix ? -prefix.length : prefix.length;
     return {
       changes: { from: line.from, to: line.to, insert },
-      range: state.selection.range(Math.max(line.from, range.from + delta), Math.max(line.from, range.to + delta)),
+      range: EditorSelection.range(
+        Math.max(line.from, range.from + delta),
+        Math.max(line.from, range.to + delta)
+      ),
     };
   });
   view.dispatch(changes);
@@ -38,7 +42,7 @@ function insertAtLineStart(view: EditorView, text: string) {
     const line = state.doc.lineAt(range.from);
     return {
       changes: { from: line.from, insert: text },
-      range: state.selection.range(range.from + text.length, range.to + text.length),
+      range: EditorSelection.range(range.from + text.length, range.to + text.length),
     };
   });
   view.dispatch(changes);
