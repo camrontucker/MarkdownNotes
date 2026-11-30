@@ -578,6 +578,16 @@ body.resizing {
   min-height: 0;
 }
 
+.cm-line.cm-directive {
+  background: var(--tone-bg);
+  box-shadow: inset 3px 0 0 var(--tone);
+}
+
+.cm-line.cm-directive-fence {
+  color: var(--tone);
+  font-weight: 600;
+}
+
 .editor-status-bar {
   flex-shrink: 0;
   padding: 3px 12px;

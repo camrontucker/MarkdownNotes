@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
+import { directiveHighlighting } from '../editorDirectives';
 import { blockTypeOf, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { useStoredNumber } from '../storage';
@@ -38,16 +39,15 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
 
   const html = useMemo(() => renderMarkdown(content), [content]);
 
-  const cursorTracker = useMemo(
-    () =>
-      EditorView.updateListener.of((update) => {
-        if (!update.docChanged && !update.selectionSet) return;
-        const pos = update.state.selection.main.head;
-        const line = update.state.doc.lineAt(pos);
-        setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
-      }),
-    []
-  );
+  const extensions = useMemo(() => {
+    const cursorTracker = EditorView.updateListener.of((update) => {
+      if (!update.docChanged && !update.selectionSet) return;
+      const pos = update.state.selection.main.head;
+      const line = update.state.doc.lineAt(pos);
+      setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
+    });
+    return [markdown(), editorTheme, directiveHighlighting, cursorTracker];
+  }, []);
 
   function run(command: Command) {
     const view = editorRef.current?.view;
@@ -74,7 +74,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
               value={content}
               height="100%"
               theme={theme}
-              extensions={[markdown(), editorTheme, cursorTracker]}
+              extensions={extensions}
               onChange={onChange}
               basicSetup={{ lineNumbers: true, foldGutter: false }}
             />

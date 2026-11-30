@@ -5,7 +5,7 @@ export const PANEL_KINDS = ['info', 'note', 'success', 'warning', 'error'] as co
 export const COLORS = ['grey', 'blue', 'green', 'yellow', 'red', 'purple'] as const;
 
 const PANEL_ICONS: Record<string, string> = { info: 'i', note: '✎', success: '✓', warning: '!', error: '✕' };
-const BLOCK_KINDS: string[] = [...PANEL_KINDS, 'expand', 'columns'];
+export const BLOCK_KINDS: string[] = [...PANEL_KINDS, 'expand', 'columns'];
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
