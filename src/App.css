@@ -593,6 +593,26 @@ body.resizing {
   font-weight: 600;
 }
 
+/* box-shadow pads the chips visually without shifting text, so cursor positions stay exact. */
+.cm-inline-status {
+  background: var(--tone-bg);
+  box-shadow: 0 0 0 2px var(--tone-bg);
+  border-radius: 3px;
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.cm-inline-color {
+  color: var(--tone);
+}
+
+.cm-inline-mention {
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 2px var(--bg-hover);
+  border-radius: 8px;
+  color: var(--accent);
+}
+
 .editor-status-bar {
   flex-shrink: 0;
   padding: 3px 12px;

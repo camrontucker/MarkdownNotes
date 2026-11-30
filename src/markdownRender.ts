@@ -11,7 +11,7 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function safeColor(color: string | undefined): string {
+export function safeColor(color: string | undefined): string {
   return COLORS.includes(color as (typeof COLORS)[number]) ? color! : 'grey';
 }
 

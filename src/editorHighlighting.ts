@@ -1,11 +1,12 @@
 import { RangeSetBuilder, StateField, type Text } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
-import { BLOCK_KINDS, PANEL_KINDS } from './markdownRender';
+import { BLOCK_KINDS, PANEL_KINDS, safeColor } from './markdownRender';
 
 const DIRECTIVE_OPEN = /^:::(\w+)/;
 const DIRECTIVE_CLOSE = /^:::\s*$/;
 const COLUMN_BREAK = /^\|\|\|\s*$/;
 const CODE_FENCE = /^(`{3,}|~{3,})/;
+const INLINE = /:(status|color)\[[^\]\n]+\](?:\{(\w+)\})?|@\[[^\]\n]+\]/g;
 
 const toneOf = (kind: string) => ((PANEL_KINDS as readonly string[]).includes(kind) ? kind : 'grey');
 
@@ -49,18 +50,33 @@ function blockLineClasses(doc: Text): Map<number, string[]> {
   return classes;
 }
 
-function blockDecorations(doc: Text): DecorationSet {
+/** Status badges, colored text, and mentions within one line of text. */
+function inlineMarks(text: string): { from: number; to: number; className: string }[] {
+  return [...text.matchAll(INLINE)].map((match) => ({
+    from: match.index,
+    to: match.index + match[0].length,
+    className: match[1] ? `cm-inline-${match[1]} tone-${safeColor(match[2])}` : 'cm-inline-mention',
+  }));
+}
+
+function highlightDecorations(doc: Text): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
-  const classes = blockLineClasses(doc);
-  for (const line of [...classes.keys()].sort((a, b) => a - b)) {
-    const { from } = doc.line(line);
-    builder.add(from, from, Decoration.line({ class: [...new Set(classes.get(line))].join(' ') }));
+  const lineClasses = blockLineClasses(doc);
+  for (let n = 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    const classes = lineClasses.get(n);
+    if (classes) builder.add(line.from, line.from, Decoration.line({ class: [...new Set(classes)].join(' ') }));
+    if (classes?.includes('cm-code')) continue;
+    for (const mark of inlineMarks(line.text)) {
+      builder.add(line.from + mark.from, line.from + mark.to, Decoration.mark({ class: mark.className }));
+    }
   }
   return builder.finish();
 }
 
-export const blockHighlighting = StateField.define<DecorationSet>({
-  create: (state) => blockDecorations(state.doc),
-  update: (decorations, tr) => (tr.docChanged ? blockDecorations(tr.state.doc) : decorations),
+/** Editor highlighting for the extended syntax: `:::` blocks, fenced code, and inline status/color/mention. */
+export const extendedHighlighting = StateField.define<DecorationSet>({
+  create: (state) => highlightDecorations(state.doc),
+  update: (decorations, tr) => (tr.docChanged ? highlightDecorations(tr.state.doc) : decorations),
   provide: (field) => EditorView.decorations.from(field),
 });
