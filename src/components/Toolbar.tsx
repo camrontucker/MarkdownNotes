@@ -27,9 +27,9 @@ const swatch = (tone: string) => <span className={`swatch tone-${tone}`} />;
 
 const TOOL_GROUPS: Tool[][] = [
   [
-    { title: 'Bold', icon: 'bold', run: md.bold },
+    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold },
     { title: 'Underline', icon: 'underline', run: md.underline },
-    { title: 'Italic', icon: 'italic', run: md.italic },
+    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic },
     {
       title: 'More formatting',
       items: [

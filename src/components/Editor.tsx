@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
-import { EditorSelection } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorSelection, Prec } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
-import { blockTypeOf, type Command } from '../markdownCommands';
+import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
@@ -34,6 +34,9 @@ const editorTheme = EditorView.theme({
     fontFamily: 'ui-monospace, Consolas, monospace',
   },
 });
+
+/** Ctrl/Cmd + key shortcuts, shared by the editor and the preview. */
+const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
 export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useState(true);
@@ -77,7 +80,8 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
       const line = update.state.doc.lineAt(pos);
       setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
     });
-    return [markdown(), editorTheme, extendedHighlighting, cursorTracker];
+    const shortcuts = Prec.high(keymap.of(Object.entries(SHORTCUTS).map(([key, run]) => ({ key: `Mod-${key}`, run: (view: EditorView) => (run(view), true) }))));
+    return [markdown(), editorTheme, extendedHighlighting, cursorTracker, shortcuts];
   }, []);
 
   function run(command: Command) {
@@ -142,6 +146,12 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
                 onBlur={() => previewRef.current && (previewRef.current.innerHTML = html)}
                 onInput={syncFromPreview}
+                onKeyDown={(e) => {
+                  const command = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && SHORTCUTS[e.key.toLowerCase()];
+                  if (!command) return;
+                  e.preventDefault();
+                  run(command);
+                }}
               />
               {hoveredTable && <TableTools table={hoveredTable} onEdit={syncFromPreview} />}
             </div>
