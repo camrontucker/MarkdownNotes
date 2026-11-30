@@ -248,6 +248,24 @@
 
 .editor-pane {
   border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.editor-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-status-bar {
+  flex-shrink: 0;
+  padding: 3px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-family: ui-monospace, Consolas, monospace;
 }
 
 .preview-pane {

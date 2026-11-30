@@ -53,12 +53,24 @@ const toolbarGroups: ToolbarButton[][] = [
 
 export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useState(true);
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const editorRef = useRef<ReactCodeMirrorRef>(null);
 
   const html = useMemo(() => {
     const rawHtml = marked.parse(content, { async: false }) as string;
     return DOMPurify.sanitize(rawHtml);
   }, [content]);
+
+  const cursorTracker = useMemo(
+    () =>
+      EditorView.updateListener.of((update) => {
+        if (!update.docChanged && !update.selectionSet) return;
+        const pos = update.state.selection.main.head;
+        const line = update.state.doc.lineAt(pos);
+        setCursor({ line: line.number, column: pos - line.from + 1 });
+      }),
+    []
+  );
 
   function runCommand(command: keyof typeof markdownCommands) {
     const view = editorRef.current?.view;
@@ -106,15 +118,22 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
       </div>
       <div className="editor-panes">
         <div className="pane editor-pane">
-          <CodeMirror
-            ref={editorRef}
-            value={content}
-            height="100%"
-            theme={theme}
-            extensions={[markdown(), editorTheme]}
-            onChange={onChange}
-            basicSetup={{ lineNumbers: false, foldGutter: false }}
-          />
+          <div className="editor-scroll">
+            <CodeMirror
+              ref={editorRef}
+              value={content}
+              height="100%"
+              theme={theme}
+              extensions={[markdown(), editorTheme, cursorTracker]}
+              onChange={onChange}
+              basicSetup={{ lineNumbers: true, foldGutter: false }}
+            />
+          </div>
+          <div className="editor-status-bar">
+            <span>
+              Ln {cursor.line}, Col {cursor.column}
+            </span>
+          </div>
         </div>
         {previewVisible && (
           <div className="pane preview-pane">
