@@ -1,32 +1,29 @@
-# React + TypeScript + Vite
+# Markdown Notes
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A markdown notes editor that will run anywhere, with end-to-end encrypted storage.
 
-Currently, two official plugins are available:
+## Roadmap
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. **Web app** (current) — editor, live preview, nested folders. Notes are stored in browser `localStorage`, unencrypted.
+2. **Accounts and encryption** — login, with everything in the database encrypted so only the signed-in user can read it.
+3. **Universal install** — installable on desktop and mobile.
 
-## React Compiler
+## Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm install
+npm run dev     # http://localhost:5173
+npm run build   # type-check and production build
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Layout
+
+| Path | Purpose |
+|------|---------|
+| `src/App.tsx` | App state and note/folder operations |
+| `src/components/` | Sidebar, editor, and small shared UI pieces |
+| `src/noteText.ts` | Title and preview derived from note content |
+| `src/folderTree.ts` | Folder hierarchy queries |
+| `src/markdownCommands.ts` | Toolbar formatting commands |
+| `src/storage.ts` | `localStorage`-backed state hooks |

@@ -1,133 +1,74 @@
-import { useEffect, useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
-import { Sidebar } from './components/Sidebar';
+import { useState } from 'react';
 import { Editor } from './components/Editor';
-import { loadFolders, loadNotes, saveFolders, saveNotes } from './storage';
-import { useTheme } from './useTheme';
+import { ResizeHandle } from './components/ResizeHandle';
+import { Sidebar } from './components/Sidebar';
+import { ThemeToggle } from './components/ThemeToggle';
 import { wouldCreateCycle } from './folderTree';
-import type { Folder, Note } from './types';
+import { withTitle } from './noteText';
+import { useStoredList, useStoredNumber } from './storage';
+import type { Folder, ItemRef, Note } from './types';
+import { useTheme } from './useTheme';
 import './App.css';
 
-function deriveTitle(content: string): string {
-  const firstLine = content.split('\n').find((l) => l.trim().length > 0) ?? '';
-  return firstLine.replace(/^#+\s*/, '').trim().slice(0, 80);
-}
-
-function withRenamedHeading(content: string, newTitle: string): string {
-  const lines = content.split('\n');
-  const firstNonEmptyIndex = lines.findIndex((l) => l.trim().length > 0);
-  if (firstNonEmptyIndex === -1) {
-    return `# ${newTitle}\n\n${content}`;
-  }
-  const line = lines[firstNonEmptyIndex];
-  const headingMatch = line.match(/^(#+\s*)/);
-  if (headingMatch) {
-    lines[firstNonEmptyIndex] = `${headingMatch[1]}${newTitle}`;
-  } else {
-    lines.splice(firstNonEmptyIndex, 0, `# ${newTitle}`, '');
-  }
-  return lines.join('\n');
-}
-
-function makeNote(folderId: string | null): Note {
+function newNote(folderId: string | null): Note {
   const now = Date.now();
-  return {
-    id: uuidv4(),
-    title: '',
-    content: '# Untitled\n\n',
-    folderId,
-    createdAt: now,
-    updatedAt: now,
-  };
+  return { id: crypto.randomUUID(), content: '# Untitled\n\n', folderId, createdAt: now, updatedAt: now };
+}
+
+function patchById<T extends { id: string }>(list: T[], id: string, patch: Partial<T>): T[] {
+  return list.map((item) => (item.id === id ? { ...item, ...patch } : item));
 }
 
 function App() {
-  const [notes, setNotes] = useState<Note[]>(() => {
-    const existing = loadNotes();
-    return existing.length > 0 ? existing : [makeNote(null)];
-  });
-  const [folders, setFolders] = useState<Folder[]>(() => loadFolders());
+  const [notes, setNotes] = useStoredList<Note>('mdnotes.notes.v1', { folderId: null }, () => [newNote(null)]);
+  const [folders, setFolders] = useStoredList<Folder>('mdnotes.folders.v1', { parentId: null });
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);
   const { theme, toggleTheme } = useTheme();
 
-  useEffect(() => {
-    saveNotes(notes);
-  }, [notes]);
+  const activeNote = notes.find((n) => n.id === activeId);
 
-  useEffect(() => {
-    saveFolders(folders);
-  }, [folders]);
+  function editNote(id: string, content: string) {
+    setNotes((prev) => patchById(prev, id, { content, updatedAt: Date.now() }));
+  }
 
-  const activeNote = notes.find((n) => n.id === activeId) ?? null;
-
-  function handleNew(folderId: string | null) {
-    const note = makeNote(folderId);
+  function createNote(folderId: string | null) {
+    const note = newNote(folderId);
     setNotes((prev) => [note, ...prev]);
     setActiveId(note.id);
   }
 
-  function handleSelect(id: string) {
-    setActiveId(id);
-  }
-
-  function handleDelete(id: string) {
-    setNotes((prev) => {
-      const remaining = prev.filter((n) => n.id !== id);
-      if (id === activeId) {
-        setActiveId(remaining[0]?.id ?? null);
-      }
-      return remaining;
-    });
-  }
-
-  function handleMoveNote(noteId: string, folderId: string | null) {
-    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, folderId } : n)));
-  }
-
-  function handleRenameNote(id: string, newTitle: string) {
-    setNotes((prev) =>
-      prev.map((n) =>
-        n.id === id
-          ? { ...n, content: withRenamedHeading(n.content, newTitle), title: newTitle, updatedAt: Date.now() }
-          : n
-      )
-    );
-  }
-
-  function handleMoveFolder(folderId: string, targetFolderId: string | null) {
-    if (wouldCreateCycle(folders, folderId, targetFolderId)) return;
-    setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, parentId: targetFolderId } : f)));
-  }
-
-  function handleContentChange(content: string) {
-    if (!activeId) return;
-    setNotes((prev) =>
-      prev.map((n) =>
-        n.id === activeId
-          ? { ...n, content, title: deriveTitle(content), updatedAt: Date.now() }
-          : n
-      )
-    );
-  }
-
-  function handleNewFolder(parentId: string | null) {
-    const folder: Folder = { id: uuidv4(), name: 'New Folder', parentId, createdAt: Date.now() };
+  function createFolder(parentId: string | null): string {
+    const folder: Folder = { id: crypto.randomUUID(), name: 'New Folder', parentId, createdAt: Date.now() };
     setFolders((prev) => [...prev, folder]);
     return folder.id;
   }
 
-  function handleRenameFolder(id: string, name: string) {
-    setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
+  function rename(item: ItemRef, name: string) {
+    if (item.type === 'folder') setFolders((prev) => patchById(prev, item.id, { name }));
+    else editNote(item.id, withTitle(notes.find((n) => n.id === item.id)?.content ?? '', name));
   }
 
-  function handleDeleteFolder(id: string) {
-    const folder = folders.find((f) => f.id === id);
-    const parentId = folder?.parentId ?? null;
+  function move(item: ItemRef, target: string | null) {
+    if (item.type === 'note') setNotes((prev) => patchById(prev, item.id, { folderId: target }));
+    else if (!wouldCreateCycle(folders, item.id, target))
+      setFolders((prev) => patchById(prev, item.id, { parentId: target }));
+  }
+
+  function remove(item: ItemRef) {
+    if (item.type === 'note') {
+      const remaining = notes.filter((n) => n.id !== item.id);
+      setNotes(remaining);
+      if (item.id === activeId) setActiveId(remaining[0]?.id ?? null);
+      return;
+    }
+    // Children of a deleted folder move up to its parent rather than being deleted.
+    const parentId = folders.find((f) => f.id === item.id)?.parentId ?? null;
     setFolders((prev) =>
-      prev.filter((f) => f.id !== id).map((f) => (f.parentId === id ? { ...f, parentId } : f))
+      prev.filter((f) => f.id !== item.id).map((f) => (f.parentId === item.id ? { ...f, parentId } : f))
     );
-    setNotes((prev) => prev.map((n) => (n.folderId === id ? { ...n, folderId: parentId } : n)));
+    setNotes((prev) => prev.map((n) => (n.folderId === item.id ? { ...n, folderId: parentId } : n)));
   }
 
   return (
@@ -136,30 +77,27 @@ function App() {
         notes={notes}
         folders={folders}
         activeId={activeId}
-        onSelect={handleSelect}
-        onNew={handleNew}
-        onDelete={handleDelete}
-        onMoveNote={handleMoveNote}
-        onRenameNote={handleRenameNote}
-        onMoveFolder={handleMoveFolder}
-        onNewFolder={handleNewFolder}
-        onRenameFolder={handleRenameFolder}
-        onDeleteFolder={handleDeleteFolder}
-        collapsed={sidebarCollapsed}
-        onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
+        width={sidebarWidth}
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((c) => !c)}
+        onSelect={setActiveId}
+        onCreateNote={createNote}
+        onCreateFolder={createFolder}
+        onRename={rename}
+        onMove={move}
+        onDelete={remove}
       />
+      {!collapsed && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
       {activeNote ? (
         <Editor
           content={activeNote.content}
-          onChange={handleContentChange}
+          onChange={(content) => editNote(activeNote.id, content)}
           theme={theme}
           onToggleTheme={toggleTheme}
         />
       ) : (
         <div className="editor-area empty-editor">
-          <button className="theme-toggle-btn empty-theme-toggle" title="Toggle theme" onClick={toggleTheme}>
-            {theme === 'dark' ? '☀' : '☾'}
-          </button>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} className="empty-theme-toggle" />
           <p>Select or create a note to get started.</p>
         </div>
       )}

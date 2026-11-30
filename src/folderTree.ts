@@ -1,19 +1,33 @@
-import type { Folder } from './types';
+import type { Folder, Note } from './types';
 
-export function getAncestorIds(folders: Folder[], folderId: string | null): string[] {
-  const byId = new Map(folders.map((f) => [f.id, f]));
-  const ancestors: string[] = [];
-  let current = folderId ? byId.get(folderId)?.parentId ?? null : null;
-  while (current) {
-    ancestors.push(current);
-    current = byId.get(current)?.parentId ?? null;
-  }
-  return ancestors;
+export type TreeEntry = { type: 'folder'; folder: Folder } | { type: 'note'; note: Note };
+
+/** The folder itself followed by each of its ancestors, ending at a top-level folder. */
+export function pathTo(folders: Folder[], folderId: string | null): string[] {
+  const parentById = new Map(folders.map((f) => [f.id, f.parentId]));
+  const path: string[] = [];
+  for (let id = folderId; id; id = parentById.get(id) ?? null) path.push(id);
+  return path;
 }
 
-/** True if moving `folderId` to become a child of `targetId` would create a cycle. */
 export function wouldCreateCycle(folders: Folder[], folderId: string, targetId: string | null): boolean {
-  if (targetId === null) return false;
-  if (targetId === folderId) return true;
-  return getAncestorIds(folders, targetId).includes(folderId);
+  return pathTo(folders, targetId).includes(folderId);
+}
+
+export function childrenOf(folders: Folder[], notes: Note[], parentId: string | null) {
+  return {
+    folders: folders.filter((f) => f.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name)),
+    notes: notes.filter((n) => n.folderId === parentId).sort((a, b) => b.updatedAt - a.updatedAt),
+  };
+}
+
+export function flattenTree(folders: Folder[], notes: Note[], parentId: string | null = null): TreeEntry[] {
+  const children = childrenOf(folders, notes, parentId);
+  return [
+    ...children.folders.flatMap((folder): TreeEntry[] => [
+      { type: 'folder', folder },
+      ...flattenTree(folders, notes, folder.id),
+    ]),
+    ...children.notes.map((note): TreeEntry => ({ type: 'note', note })),
+  ];
 }

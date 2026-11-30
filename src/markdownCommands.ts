@@ -1,78 +1,76 @@
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-function wrapSelection(view: EditorView, before: string, after: string = before) {
-  const { state } = view;
-  const changes = state.changeByRange((range) => {
-    const selectedText = state.sliceDoc(range.from, range.to);
-    const insert = `${before}${selectedText}${after}`;
-    return {
-      changes: { from: range.from, to: range.to, insert },
-      range: selectedText
-        ? EditorSelection.range(range.from + before.length, range.from + before.length + selectedText.length)
-        : EditorSelection.cursor(range.from + before.length),
-    };
-  });
-  view.dispatch(changes);
+export type Command = (view: EditorView) => void;
+
+const HEADING = /^#{1,6} /;
+const LIST = /^(- \[[ x]\] |[-*+] |\d+\. )/;
+const QUOTE = /^> /;
+
+function apply(view: EditorView, spec: TransactionSpec) {
+  view.dispatch(spec);
   view.focus();
 }
 
-function togglePrefix(view: EditorView, prefix: string) {
-  const { state } = view;
-  const changes = state.changeByRange((range) => {
-    const line = state.doc.lineAt(range.from);
-    const hasPrefix = line.text.startsWith(prefix);
-    const insert = hasPrefix ? line.text.slice(prefix.length) : prefix + line.text;
-    const delta = hasPrefix ? -prefix.length : prefix.length;
-    return {
-      changes: { from: line.from, to: line.to, insert },
-      range: EditorSelection.range(
-        Math.max(line.from, range.from + delta),
-        Math.max(line.from, range.to + delta)
-      ),
-    };
-  });
-  view.dispatch(changes);
-  view.focus();
-}
+const wrap =
+  (before: string, after = before): Command =>
+  (view) =>
+    apply(
+      view,
+      view.state.changeByRange((range) => {
+        const text = view.state.sliceDoc(range.from, range.to);
+        const start = range.from + before.length;
+        return {
+          changes: { from: range.from, to: range.to, insert: before + text + after },
+          range: EditorSelection.range(start, start + text.length),
+        };
+      })
+    );
 
-function insertAtLineStart(view: EditorView, text: string) {
-  const { state } = view;
-  const changes = state.changeByRange((range) => {
-    const line = state.doc.lineAt(range.from);
-    return {
-      changes: { from: line.from, insert: text },
-      range: EditorSelection.range(range.from + text.length, range.to + text.length),
-    };
-  });
-  view.dispatch(changes);
-  view.focus();
-}
+/** Adds `prefix` to the line, swapping out any marker from the same `family`; removes it if already there. */
+const linePrefix =
+  (prefix: string, family: RegExp): Command =>
+  (view) =>
+    apply(
+      view,
+      view.state.changeByRange((range) => {
+        const line = view.state.doc.lineAt(range.from);
+        const current = line.text.match(family)?.[0] ?? '';
+        const insert = current === prefix ? '' : prefix;
+        const shift = (pos: number) => Math.max(line.from, pos + insert.length - current.length);
+        return {
+          changes: { from: line.from, to: line.from + current.length, insert },
+          range: EditorSelection.range(shift(range.from), shift(range.to)),
+        };
+      })
+    );
 
-export const markdownCommands = {
-  bold: (view: EditorView) => wrapSelection(view, '**'),
-  italic: (view: EditorView) => wrapSelection(view, '_'),
-  strikethrough: (view: EditorView) => wrapSelection(view, '~~'),
-  inlineCode: (view: EditorView) => wrapSelection(view, '`'),
-  h1: (view: EditorView) => togglePrefix(view, '# '),
-  h2: (view: EditorView) => togglePrefix(view, '## '),
-  h3: (view: EditorView) => togglePrefix(view, '### '),
-  bulletList: (view: EditorView) => togglePrefix(view, '- '),
-  numberedList: (view: EditorView) => togglePrefix(view, '1. '),
-  blockquote: (view: EditorView) => togglePrefix(view, '> '),
-  taskList: (view: EditorView) => togglePrefix(view, '- [ ] '),
-  codeBlock: (view: EditorView) => wrapSelection(view, '```\n', '\n```'),
-  link: (view: EditorView) => {
-    const { state } = view;
-    const { from, to } = state.selection.main;
-    const selectedText = state.sliceDoc(from, to);
-    const label = selectedText || 'link text';
-    const insert = `[${label}](url)`;
-    view.dispatch({
-      changes: { from, to, insert },
-      selection: { anchor: from + label.length + 3, head: from + label.length + 6 },
-    });
-    view.focus();
-  },
-  horizontalRule: (view: EditorView) => insertAtLineStart(view, '\n---\n'),
+export const bold = wrap('**');
+export const italic = wrap('_');
+export const strikethrough = wrap('~~');
+export const inlineCode = wrap('`');
+export const codeBlock = wrap('```\n', '\n```');
+
+export const h1 = linePrefix('# ', HEADING);
+export const h2 = linePrefix('## ', HEADING);
+export const h3 = linePrefix('### ', HEADING);
+export const bulletList = linePrefix('- ', LIST);
+export const numberedList = linePrefix('1. ', LIST);
+export const taskList = linePrefix('- [ ] ', LIST);
+export const blockquote = linePrefix('> ', QUOTE);
+
+export const link: Command = (view) => {
+  const { from, to } = view.state.selection.main;
+  const label = view.state.sliceDoc(from, to) || 'link text';
+  const urlStart = from + label.length + 3;
+  apply(view, {
+    changes: { from, to, insert: `[${label}](url)` },
+    selection: { anchor: urlStart, head: urlStart + 3 },
+  });
+};
+
+export const horizontalRule: Command = (view) => {
+  const { to } = view.state.doc.lineAt(view.state.selection.main.head);
+  const insert = '\n\n---\n';
+  apply(view, { changes: { from: to, insert }, selection: { anchor: to + insert.length } });
 };

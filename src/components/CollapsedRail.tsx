@@ -1,0 +1,56 @@
+import type { TreeEntry } from '../folderTree';
+import { initialOf, titleOf } from '../noteText';
+
+interface CollapsedRailProps {
+  entries: TreeEntry[];
+  activeId: string | null;
+  openFolderIds: Set<string>;
+  onExpand: () => void;
+  onNewNote: () => void;
+  onSelectNote: (id: string) => void;
+  onOpenFolder: (id: string) => void;
+}
+
+export function CollapsedRail({
+  entries,
+  activeId,
+  openFolderIds,
+  onExpand,
+  onNewNote,
+  onSelectNote,
+  onOpenFolder,
+}: CollapsedRailProps) {
+  return (
+    <div className="sidebar collapsed">
+      <button className="square-btn" onClick={onExpand} title="Expand sidebar">
+        »
+      </button>
+      <button className="new-note-btn" onClick={onNewNote} title="New note">
+        +
+      </button>
+      <div className="rail-items">
+        {entries.map((entry) =>
+          entry.type === 'folder' ? (
+            <button
+              key={entry.folder.id}
+              className="rail-btn folder-icon"
+              title={entry.folder.name}
+              onClick={() => onOpenFolder(entry.folder.id)}
+            >
+              {openFolderIds.has(entry.folder.id) ? '📂' : '📁'}
+            </button>
+          ) : (
+            <button
+              key={entry.note.id}
+              className={`rail-btn note-icon ${entry.note.id === activeId ? 'active' : ''}`}
+              title={titleOf(entry.note.content)}
+              onClick={() => onSelectNote(entry.note.id)}
+            >
+              {initialOf(entry.note.content)}
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
