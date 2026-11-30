@@ -632,6 +632,8 @@ body.resizing {
 
 .markdown-preview {
   max-width: 800px;
+  min-height: 100%;
+  outline: none;
 }
 
 .markdown-preview h1,
@@ -680,9 +682,13 @@ body.resizing {
   background: var(--bg-sidebar);
 }
 
-.markdown-preview li:has(> input[type='checkbox']) {
+.markdown-preview li:has(input[type='checkbox']) {
   list-style: none;
   margin-left: -20px;
+}
+
+.markdown-preview input[type='checkbox'] {
+  margin: 0 6px 0 0;
 }
 
 /* ---------- Extended markdown elements ---------- */

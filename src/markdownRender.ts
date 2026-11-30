@@ -51,7 +51,8 @@ const blockDirective: TokenizerAndRendererExtension = {
       return `<details class="md-expand"><summary>${title || 'Click to expand'}</summary>${bodies[0]}</details>`;
     }
     const heading = title ? `<p class="md-panel-title">${title}</p>` : '';
-    return `<div class="md-panel tone-${token.kind}"><span class="md-panel-icon">${PANEL_ICONS[token.kind]}</span><div class="md-panel-body">${heading}${bodies[0]}</div></div>`;
+    const icon = `<span class="md-panel-icon" contenteditable="false">${PANEL_ICONS[token.kind]}</span>`;
+    return `<div class="md-panel tone-${token.kind}" data-kind="${token.kind}">${icon}<div class="md-panel-body">${heading}${bodies[0]}</div></div>`;
   },
 };
 
@@ -72,7 +73,8 @@ const inlineDirective: TokenizerAndRendererExtension = {
     };
   },
   renderer(token) {
-    return `<span class="md-${token.kind} tone-${token.color}">${this.parser.parseInline(token.tokens ?? [])}</span>`;
+    const content = this.parser.parseInline(token.tokens ?? []);
+    return `<span class="md-${token.kind} tone-${token.color}" data-color="${token.color}">${content}</span>`;
   },
 };
 
@@ -90,8 +92,13 @@ const mention: TokenizerAndRendererExtension = {
   },
 };
 
-const marked = new Marked({ gfm: true, extensions: [blockDirective, inlineDirective, mention] });
+const marked = new Marked({
+  gfm: true,
+  extensions: [blockDirective, inlineDirective, mention],
+  // Task checkboxes stay enabled so they can be toggled in the editable preview.
+  renderer: { checkbox: ({ checked }) => `<input type="checkbox"${checked ? ' checked' : ''}>` },
+});
 
 export function renderMarkdown(content: string): string {
-  return DOMPurify.sanitize(marked.parse(content, { async: false }));
+  return DOMPurify.sanitize(marked.parse(content, { async: false }), { ADD_ATTR: ['contenteditable'] });
 }

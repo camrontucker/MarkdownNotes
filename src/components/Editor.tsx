@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
+import { htmlToMarkdown } from '../markdownSerialize';
 import { useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
 import { Icon } from './Icon';
@@ -36,8 +37,15 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const editorRef = useRef<ReactCodeMirrorRef>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
 
   const html = useMemo(() => renderMarkdown(content), [content]);
+
+  // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
+  useEffect(() => {
+    const preview = previewRef.current;
+    if (preview && document.activeElement !== preview) preview.innerHTML = html;
+  }, [html, previewVisible]);
 
   const extensions = useMemo(() => {
     const cursorTracker = EditorView.updateListener.of((update) => {
@@ -87,7 +95,15 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
           <>
             <ResizeHandle width={previewWidth} min={240} max={1000} direction={-1} onResize={setPreviewWidth} />
             <div className="preview-pane" style={{ width: previewWidth }}>
-              <div className="markdown-preview" dangerouslySetInnerHTML={{ __html: html }} />
+              <div
+                ref={previewRef}
+                className="markdown-preview"
+                contentEditable
+                suppressContentEditableWarning
+                onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
+                onBlur={() => previewRef.current && (previewRef.current.innerHTML = html)}
+                onInput={() => previewRef.current && onChange(htmlToMarkdown(previewRef.current))}
+              />
             </div>
           </>
         )}
