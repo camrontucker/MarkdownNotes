@@ -1,9 +1,10 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { childrenOf, flattenTree, pathTo, wouldCreateCycle } from '../folderTree';
-import { initialOf, previewOf, titleOf } from '../noteText';
+import { initialOf, titleOf } from '../noteText';
 import type { Folder, ItemRef, Note } from '../types';
 import { CollapsedRail } from './CollapsedRail';
 import { ContextMenu, type MenuAction } from './ContextMenu';
+import { FolderIcon } from './FolderIcon';
 import { RenameInput } from './RenameInput';
 
 /** A folder id, or null for the top level. */
@@ -218,10 +219,7 @@ export function Sidebar({
         {renaming?.id === note.id ? (
           renderRenameInput(item)
         ) : (
-          <div className="note-item-text">
-            <div className="note-item-title">{titleOf(note.content)}</div>
-            <div className="note-item-preview">{previewOf(note.content)}</div>
-          </div>
+          <span className="note-item-title">{titleOf(note.content)}</span>
         )}
         {renderActions(item)}
       </div>
@@ -240,7 +238,9 @@ export function Sidebar({
           {...itemProps(item)}
         >
           <span className="folder-disclosure">{open ? '▾' : '▸'}</span>
-          <span className="folder-icon">{openFolderIds.has(folder.id) ? '📂' : '📁'}</span>
+          <span className="folder-icon">
+            <FolderIcon open={openFolderIds.has(folder.id)} />
+          </span>
           {renaming?.id === folder.id ? (
             renderRenameInput(item)
           ) : (

@@ -1,19 +1,8 @@
 const HEADING_MARK = /^#+\s*/;
-const LINE_MARK = /^([#>]+|[-*+]( \[[ x]\])?|\d+\.)\s*/;
-
-function textLines(content: string): string[] {
-  return content
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
 
 export function titleOf(content: string): string {
-  return textLines(content)[0]?.replace(HEADING_MARK, '').slice(0, 80) || 'Untitled';
-}
-
-export function previewOf(content: string): string {
-  return textLines(content)[1]?.replace(LINE_MARK, '').slice(0, 80) ?? '';
+  const firstLine = content.split('\n').find((line) => line.trim()) ?? '';
+  return firstLine.trim().replace(HEADING_MARK, '').slice(0, 80) || 'Untitled';
 }
 
 export function initialOf(content: string): string {

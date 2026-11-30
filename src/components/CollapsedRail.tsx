@@ -1,5 +1,6 @@
 import type { TreeEntry } from '../folderTree';
 import { initialOf, titleOf } from '../noteText';
+import { FolderIcon } from './FolderIcon';
 
 interface CollapsedRailProps {
   entries: TreeEntry[];
@@ -37,7 +38,7 @@ export function CollapsedRail({
               title={entry.folder.name}
               onClick={() => onOpenFolder(entry.folder.id)}
             >
-              {openFolderIds.has(entry.folder.id) ? '📂' : '📁'}
+              <FolderIcon open={openFolderIds.has(entry.folder.id)} />
             </button>
           ) : (
             <button
