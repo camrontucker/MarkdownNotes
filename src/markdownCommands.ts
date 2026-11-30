@@ -1,11 +1,13 @@
 import { redo as cmRedo, undo as cmUndo } from '@codemirror/commands';
-import { EditorSelection, type TransactionSpec } from '@codemirror/state';
+import { EditorSelection, type Line, type Text, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { PANEL_KINDS } from './markdownRender';
 
 export type Command = (view: EditorView) => void;
 
 const BLOCK = /^(#{1,6} |> )/;
 const LIST = /^(- \[[ x]\] |[-*+] |\d+\. )/;
+const PANEL_OPEN = new RegExp(`^:::(${PANEL_KINDS.join('|')})\\b`);
 
 function apply(view: EditorView, spec: TransactionSpec) {
   view.dispatch(spec);
@@ -107,7 +109,30 @@ export const table = insertBlock(
   '| Header | Header | Header |\n| --- | --- | --- |\n| Cell | Cell | Cell |\n| Cell | Cell | Cell |',
   'Header'
 );
-export const panel = (kind: string) => insertBlock(`:::${kind}\nPanel text\n:::`, 'Panel text');
+/** The opening `:::kind` line of the panel containing `lineNumber`, if any. */
+function enclosingPanel(doc: Text, lineNumber: number): Line | null {
+  for (let n = lineNumber; n >= 1; n--) {
+    const line = doc.line(n);
+    // A closing fence above the cursor means it's outside; on the cursor's own line it's this panel's end.
+    if (/^:::\s*$/.test(line.text)) {
+      if (n < lineNumber) return null;
+      continue;
+    }
+    if (line.text.startsWith(':::')) return PANEL_OPEN.test(line.text) ? line : null;
+  }
+  return null;
+}
+
+/** Switches the enclosing panel to `kind`, or inserts a new panel when the cursor isn't in one. */
+export const panel =
+  (kind: string): Command =>
+  (view) => {
+    const { doc, selection } = view.state;
+    const opening = enclosingPanel(doc, doc.lineAt(selection.main.head).number);
+    if (!opening) return insertBlock(`:::${kind}\nPanel text\n:::`, 'Panel text')(view);
+    const current = opening.text.match(PANEL_OPEN)![1];
+    apply(view, { changes: { from: opening.from + 3, to: opening.from + 3 + current.length, insert: kind } });
+  };
 export const expand = insertBlock(':::expand Click to expand\nHidden content\n:::', 'Click to expand');
 export const columns = insertBlock(':::columns\nFirst column\n|||\nSecond column\n:::', 'First column');
 
