@@ -63,7 +63,30 @@ export function Sidebar({
   const [renameValue, setRenameValue] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
+  function flattenTree(): { type: 'folder' | 'note'; id: string; depth: number }[] {
+    const result: { type: 'folder' | 'note'; id: string; depth: number }[] = [];
+    function walk(parentId: string | null, depth: number) {
+      const childFolders = folders
+        .filter((f) => f.parentId === parentId)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const childNotes = notes
+        .filter((n) => (n.folderId ?? null) === parentId)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      for (const f of childFolders) {
+        result.push({ type: 'folder', id: f.id, depth });
+        walk(f.id, depth + 1);
+      }
+      for (const n of childNotes) {
+        result.push({ type: 'note', id: n.id, depth });
+      }
+    }
+    walk(null, 0);
+    return result;
+  }
+
   if (collapsed) {
+    const folderById = new Map(folders.map((f) => [f.id, f]));
+    const noteById = new Map(notes.map((n) => [n.id, n]));
     return (
       <div className="sidebar collapsed">
         <button className="collapse-toggle-btn" onClick={onToggleCollapsed} title="Expand sidebar">
@@ -72,6 +95,39 @@ export function Sidebar({
         <button className="new-note-btn collapsed-new-btn" onClick={() => onNew(null)} title="New note">
           +
         </button>
+        <div className="collapsed-item-list">
+          {flattenTree().map((item) => {
+            if (item.type === 'folder') {
+              const folder = folderById.get(item.id);
+              if (!folder) return null;
+              return (
+                <button
+                  key={item.id}
+                  className="collapsed-icon-btn item-icon folder-icon"
+                  title={folder.name}
+                  onClick={() => {
+                    setExpanded((prev) => ({ ...prev, [item.id]: true }));
+                    onToggleCollapsed();
+                  }}
+                >
+                  📁
+                </button>
+              );
+            }
+            const note = noteById.get(item.id);
+            if (!note) return null;
+            return (
+              <button
+                key={item.id}
+                className={`collapsed-icon-btn item-icon note-icon ${note.id === activeId ? 'active' : ''}`}
+                title={titleFor(note)}
+                onClick={() => onSelect(note.id)}
+              >
+                {initialFor(note)}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
