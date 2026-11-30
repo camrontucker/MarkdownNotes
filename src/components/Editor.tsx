@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
-import { directiveHighlighting } from '../editorDirectives';
+import { blockHighlighting } from '../editorBlocks';
 import { blockTypeOf, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { useStoredNumber } from '../storage';
@@ -46,7 +46,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
       const line = update.state.doc.lineAt(pos);
       setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
     });
-    return [markdown(), editorTheme, directiveHighlighting, cursorTracker];
+    return [markdown(), editorTheme, blockHighlighting, cursorTracker];
   }, []);
 
   function run(command: Command) {

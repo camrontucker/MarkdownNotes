@@ -578,12 +578,17 @@ body.resizing {
   min-height: 0;
 }
 
-.cm-line.cm-directive {
+.cm-line.cm-block {
   background: var(--tone-bg);
   box-shadow: inset 3px 0 0 var(--tone);
 }
 
-.cm-line.cm-directive-fence {
+.cm-line.cm-code {
+  --tone: var(--text-faint);
+  --tone-bg: var(--code-bg);
+}
+
+.cm-line.cm-block-fence {
   color: var(--tone);
   font-weight: 600;
 }
