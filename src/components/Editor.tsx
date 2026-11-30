@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
+import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
+import { sourceRangeOf } from '../previewSelection';
 import { useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
 import { Icon } from './Icon';
@@ -71,7 +73,15 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
 
   function run(command: Command) {
     const view = editorRef.current?.view;
-    if (view) command(view);
+    if (!view) return;
+    const preview = previewRef.current;
+    if (preview && document.activeElement === preview) {
+      // Carry the preview selection over to the source so the command applies to it.
+      const range = sourceRangeOf(preview, view.state.doc.toString());
+      view.focus();
+      if (range) view.dispatch({ selection: EditorSelection.range(range.from, range.to), scrollIntoView: true });
+    }
+    command(view);
   }
 
   return (
