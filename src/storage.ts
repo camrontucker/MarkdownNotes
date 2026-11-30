@@ -32,3 +32,16 @@ export function useStoredNumber(key: string, fallback: number) {
 
   return [value, setValue] as const;
 }
+
+export function useStoredBoolean(key: string, fallback: boolean) {
+  const [value, setValue] = useState(() => {
+    const stored = localStorage.getItem(key);
+    return stored === null ? fallback : stored === 'true';
+  });
+
+  useEffect(() => {
+    localStorage.setItem(key, String(value));
+  }, [key, value]);
+
+  return [value, setValue] as const;
+}

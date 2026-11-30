@@ -8,7 +8,7 @@ import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
-import { useStoredNumber } from '../storage';
+import { useStoredBoolean, useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
 import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
@@ -39,9 +39,9 @@ const editorTheme = EditorView.theme({
 const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
 export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
-  const [previewVisible, setPreviewVisible] = useState(true);
+  const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
-  const [editorVisible, setEditorVisible] = useState(true);
+  const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const [hoveredCell, setHoveredCell] = useState<HTMLTableCellElement | null>(null);
