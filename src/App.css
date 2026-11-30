@@ -17,12 +17,12 @@
   justify-content: center;
 }
 
-.square-btn svg {
+.square-btn .icon {
   width: 15px;
   height: 15px;
 }
 
-.icon-btn svg {
+.icon-btn .icon {
   width: 12px;
   height: 12px;
 }
@@ -237,7 +237,7 @@ body.resizing {
   color: var(--accent);
 }
 
-.folder-icon svg {
+.folder-icon .icon {
   width: 13px;
   height: 13px;
 }
@@ -381,6 +381,9 @@ body.resizing {
 }
 
 .context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   border: none;
   background: transparent;
   color: var(--text);
@@ -399,6 +402,38 @@ body.resizing {
   color: var(--danger);
 }
 
+.menu-icon {
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.menu-icon .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.context-menu.grid {
+  display: grid;
+  grid-template-columns: repeat(8, 32px);
+  min-width: 0;
+}
+
+.context-menu.grid button {
+  justify-content: center;
+  padding: 4px;
+  font-size: 18px;
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--tone-bg);
+  border: 2px solid var(--tone);
+}
+
 /* ---------- Editor ---------- */
 
 .editor-area {
@@ -410,7 +445,7 @@ body.resizing {
 }
 
 .editor-toolbar {
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -428,14 +463,15 @@ body.resizing {
 .format-toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .format-group {
   display: flex;
-  gap: 2px;
-  padding-right: 10px;
+  align-items: center;
+  gap: 1px;
+  padding-right: 5px;
   border-right: 1px solid var(--border);
 }
 
@@ -443,36 +479,50 @@ body.resizing {
   border-right: none;
 }
 
-.format-btn {
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 30px;
   min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border: 1px solid transparent;
+  padding: 0 5px;
+  border: none;
   background: transparent;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
+  color: var(--text-muted);
+}
+
+.tool-btn:hover,
+.tool-btn.open {
+  background: var(--bg-hover);
   color: var(--text);
 }
 
-.format-btn:hover {
-  background: var(--bg-accent-soft);
-  border-color: var(--accent-border);
+.tool-btn .icon {
+  width: 16px;
+  height: 16px;
 }
 
-.toggle-btn {
-  border: 1px solid var(--border);
-  background: var(--bg);
+.tool-btn .chevron {
+  display: inline-flex;
+}
+
+.tool-btn .chevron .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tool-btn.menu-btn {
+  padding-right: 3px;
+}
+
+.tool-label {
+  min-width: 78px;
+  text-align: left;
   color: var(--text);
-  border-radius: 6px;
-  padding: 4px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.toggle-btn.active {
-  background: var(--bg-accent-soft);
-  border-color: var(--accent);
 }
 
 .editor-panes {
@@ -539,6 +589,132 @@ body.resizing {
   margin-left: 0;
   padding-left: 12px;
   color: var(--text-muted);
+}
+
+.markdown-preview img {
+  max-width: 100%;
+}
+
+.markdown-preview table {
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+.markdown-preview th,
+.markdown-preview td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.markdown-preview th {
+  background: var(--bg-sidebar);
+}
+
+.markdown-preview li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -20px;
+}
+
+/* ---------- Extended markdown elements ---------- */
+
+.tone-grey { --tone: var(--grey); --tone-bg: var(--grey-bg); }
+.tone-blue, .tone-info { --tone: var(--blue); --tone-bg: var(--blue-bg); }
+.tone-green, .tone-success { --tone: var(--green); --tone-bg: var(--green-bg); }
+.tone-yellow, .tone-warning { --tone: var(--yellow); --tone-bg: var(--yellow-bg); }
+.tone-red, .tone-error { --tone: var(--red); --tone-bg: var(--red-bg); }
+.tone-purple, .tone-note { --tone: var(--purple); --tone-bg: var(--purple-bg); }
+
+.md-status {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.md-color {
+  color: var(--tone);
+}
+
+.md-mention {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+.md-panel {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--tone-bg);
+}
+
+.md-panel-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--tone-bg);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.md-panel-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.md-panel-body > :first-child {
+  margin-top: 0;
+}
+
+.md-panel-body > :last-child {
+  margin-bottom: 0;
+}
+
+.md-panel-title {
+  font-weight: 700;
+}
+
+.md-expand {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.md-expand summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.md-columns {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 16px;
+  margin: 12px 0;
+}
+
+.md-column {
+  min-width: 0;
+}
+
+.md-column > :first-child {
+  margin-top: 0;
 }
 
 .empty-editor {

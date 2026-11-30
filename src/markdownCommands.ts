@@ -1,76 +1,132 @@
+import { redo as cmRedo, undo as cmUndo } from '@codemirror/commands';
 import { EditorSelection, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
 export type Command = (view: EditorView) => void;
 
-const HEADING = /^#{1,6} /;
+const BLOCK = /^(#{1,6} |> )/;
 const LIST = /^(- \[[ x]\] |[-*+] |\d+\. )/;
-const QUOTE = /^> /;
 
 function apply(view: EditorView, spec: TransactionSpec) {
   view.dispatch(spec);
   view.focus();
 }
 
-const wrap =
-  (before: string, after = before): Command =>
+/** Replaces each selection with `template`, where `$` stands for the selected text (or `placeholder`), then selects that text. */
+const inline =
+  (template: string, placeholder = ''): Command =>
   (view) =>
     apply(
       view,
       view.state.changeByRange((range) => {
-        const text = view.state.sliceDoc(range.from, range.to);
-        const start = range.from + before.length;
+        const text = view.state.sliceDoc(range.from, range.to) || placeholder;
+        const slot = template.indexOf('$');
+        const insert = slot === -1 ? template : template.replace('$', text);
+        const start = range.from + (slot === -1 ? insert.length : slot);
         return {
-          changes: { from: range.from, to: range.to, insert: before + text + after },
-          range: EditorSelection.range(start, start + text.length),
+          changes: { from: range.from, to: range.to, insert },
+          range: EditorSelection.range(start, slot === -1 ? start : start + text.length),
         };
       })
     );
 
-/** Adds `prefix` to the line, swapping out any marker from the same `family`; removes it if already there. */
-const linePrefix =
+function changePrefix(view: EditorView, family: RegExp, next: (current: string) => string) {
+  apply(
+    view,
+    view.state.changeByRange((range) => {
+      const line = view.state.doc.lineAt(range.from);
+      const current = line.text.match(family)?.[0] ?? '';
+      const insert = next(current);
+      const shift = (pos: number) => Math.max(line.from, pos + insert.length - current.length);
+      return {
+        changes: { from: line.from, to: line.from + current.length, insert },
+        range: EditorSelection.range(shift(range.from), shift(range.to)),
+      };
+    })
+  );
+}
+
+const togglePrefix =
   (prefix: string, family: RegExp): Command =>
   (view) =>
-    apply(
-      view,
-      view.state.changeByRange((range) => {
-        const line = view.state.doc.lineAt(range.from);
-        const current = line.text.match(family)?.[0] ?? '';
-        const insert = current === prefix ? '' : prefix;
-        const shift = (pos: number) => Math.max(line.from, pos + insert.length - current.length);
-        return {
-          changes: { from: line.from, to: line.from + current.length, insert },
-          range: EditorSelection.range(shift(range.from), shift(range.to)),
-        };
-      })
-    );
+    changePrefix(view, family, (current) => (current === prefix ? '' : prefix));
 
-export const bold = wrap('**');
-export const italic = wrap('_');
-export const strikethrough = wrap('~~');
-export const inlineCode = wrap('`');
-export const codeBlock = wrap('```\n', '\n```');
+/** Inserts `template` as its own block, blank-line separated, and selects `placeholder` within it. */
+const insertBlock =
+  (template: string, placeholder = ''): Command =>
+  (view) => {
+    const { doc } = view.state;
+    const line = doc.lineAt(view.state.selection.main.head);
+    const onEmptyLine = !line.text.trim();
+    const afterText = line.number > 1 && doc.line(line.number - 1).text.trim() !== '';
+    const lead = onEmptyLine ? (afterText ? '\n' : '') : '\n\n';
+    const insert = `${lead}${template}\n`;
+    const from = onEmptyLine ? line.from : line.to;
+    const anchor = from + (placeholder ? insert.indexOf(placeholder) : insert.length);
+    apply(view, {
+      changes: { from, to: onEmptyLine ? line.to : from, insert },
+      selection: { anchor, head: anchor + placeholder.length },
+    });
+  };
 
-export const h1 = linePrefix('# ', HEADING);
-export const h2 = linePrefix('## ', HEADING);
-export const h3 = linePrefix('### ', HEADING);
-export const bulletList = linePrefix('- ', LIST);
-export const numberedList = linePrefix('1. ', LIST);
-export const taskList = linePrefix('- [ ] ', LIST);
-export const blockquote = linePrefix('> ', QUOTE);
+export const blockTypes = [
+  { label: 'Normal text', prefix: '' },
+  ...[1, 2, 3, 4, 5, 6].map((level) => ({ label: `Heading ${level}`, prefix: `${'#'.repeat(level)} ` })),
+  { label: 'Quote', prefix: '> ' },
+];
+
+export function blockTypeOf(lineText: string): string {
+  const marker = lineText.match(BLOCK)?.[0] ?? '';
+  return blockTypes.find((type) => type.prefix === marker)?.label ?? 'Normal text';
+}
+
+export const setBlock =
+  (prefix: string): Command =>
+  (view) =>
+    changePrefix(view, BLOCK, () => prefix);
+
+export const bold = inline('**$**');
+export const italic = inline('_$_');
+export const underline = inline('<u>$</u>');
+export const strikethrough = inline('~~$~~');
+export const inlineCode = inline('`$`');
+export const image = inline('![$](https://)', 'image description');
+export const mention = inline('@[$]', 'Name');
+export const emoji = (char: string) => inline(char);
+export const status = (color: string) => inline(`:status[$]{${color}}`, 'STATUS');
+export const textColor = (color: string) => inline(`:color[$]{${color}}`, 'text');
+export const date: Command = (view) => inline(new Date().toLocaleDateString(undefined, { dateStyle: 'medium' }))(view);
+
+export const bulletList = togglePrefix('- ', LIST);
+export const numberedList = togglePrefix('1. ', LIST);
+export const taskList = togglePrefix('- [ ] ', LIST);
+
+export const codeBlock = insertBlock('```\ncode\n```', 'code');
+export const divider = insertBlock('---');
+export const table = insertBlock(
+  '| Header | Header | Header |\n| --- | --- | --- |\n| Cell | Cell | Cell |\n| Cell | Cell | Cell |',
+  'Header'
+);
+export const panel = (kind: string) => insertBlock(`:::${kind}\nPanel text\n:::`, 'Panel text');
+export const expand = insertBlock(':::expand Click to expand\nHidden content\n:::', 'Click to expand');
+export const columns = insertBlock(':::columns\nFirst column\n|||\nSecond column\n:::', 'First column');
 
 export const link: Command = (view) => {
   const { from, to } = view.state.selection.main;
   const label = view.state.sliceDoc(from, to) || 'link text';
   const urlStart = from + label.length + 3;
   apply(view, {
-    changes: { from, to, insert: `[${label}](url)` },
-    selection: { anchor: urlStart, head: urlStart + 3 },
+    changes: { from, to, insert: `[${label}](https://)` },
+    selection: { anchor: urlStart, head: urlStart + 8 },
   });
 };
 
-export const horizontalRule: Command = (view) => {
-  const { to } = view.state.doc.lineAt(view.state.selection.main.head);
-  const insert = '\n\n---\n';
-  apply(view, { changes: { from: to, insert }, selection: { anchor: to + insert.length } });
+export const undo: Command = (view) => {
+  cmUndo(view);
+  view.focus();
+};
+
+export const redo: Command = (view) => {
+  cmRedo(view);
+  view.focus();
 };

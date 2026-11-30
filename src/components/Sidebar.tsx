@@ -4,7 +4,7 @@ import { initialOf, titleOf } from '../noteText';
 import type { Folder, ItemRef, Note } from '../types';
 import { CollapsedRail } from './CollapsedRail';
 import { ContextMenu, type MenuAction } from './ContextMenu';
-import { FolderIcon } from './FolderIcon';
+import { Icon } from './Icon';
 import { RenameInput } from './RenameInput';
 
 /** A folder id, or null for the top level. */
@@ -102,7 +102,7 @@ export function Sidebar({
     }
     return [
       rename,
-      { label: 'New folder', icon: <FolderIcon open={false} />, run: () => createFolderIn(item.id) },
+      { label: 'New folder', icon: <Icon name="folder" />, run: () => createFolderIn(item.id) },
       { label: 'New note', icon: '+', run: () => createNoteIn(item.id) },
       { label: 'Delete folder', icon: '×', danger: true, run: () => onDelete(item) },
     ];
@@ -238,7 +238,7 @@ export function Sidebar({
         >
           <span className="folder-disclosure">{open ? '▾' : '▸'}</span>
           <span className="folder-icon">
-            <FolderIcon open={open} />
+            <Icon name={open ? 'folder-open' : 'folder'} />
           </span>
           {renaming?.id === folder.id ? (
             renderRenameInput(item)
@@ -305,7 +305,7 @@ export function Sidebar({
             +
           </button>
           <button className="square-btn" title="New folder" onClick={() => createFolderIn(null)}>
-            <FolderIcon open={false} />
+            <Icon name="folder" />
           </button>
           <button className="square-btn" title="Collapse sidebar" onClick={onToggleCollapsed}>
             «

@@ -2,13 +2,14 @@ import { useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
-import * as md from '../markdownCommands';
+import { blockTypeOf, type Command } from '../markdownCommands';
+import { renderMarkdown } from '../markdownRender';
 import { useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
+import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
 import { ThemeToggle } from './ThemeToggle';
+import { Toolbar } from './Toolbar';
 
 interface EditorProps {
   content: string;
@@ -29,38 +30,13 @@ const editorTheme = EditorView.theme({
   },
 });
 
-const toolbar: { label: string; title: string; run: md.Command }[][] = [
-  [
-    { label: 'H1', title: 'Heading 1', run: md.h1 },
-    { label: 'H2', title: 'Heading 2', run: md.h2 },
-    { label: 'H3', title: 'Heading 3', run: md.h3 },
-  ],
-  [
-    { label: 'B', title: 'Bold', run: md.bold },
-    { label: 'I', title: 'Italic', run: md.italic },
-    { label: 'S', title: 'Strikethrough', run: md.strikethrough },
-  ],
-  [
-    { label: '•', title: 'Bullet list', run: md.bulletList },
-    { label: '1.', title: 'Numbered list', run: md.numberedList },
-    { label: '☑', title: 'Task list', run: md.taskList },
-  ],
-  [
-    { label: '❝', title: 'Blockquote', run: md.blockquote },
-    { label: '</>', title: 'Inline code', run: md.inlineCode },
-    { label: '{ }', title: 'Code block', run: md.codeBlock },
-    { label: '🔗', title: 'Link', run: md.link },
-    { label: '―', title: 'Horizontal rule', run: md.horizontalRule },
-  ],
-];
-
 export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useState(true);
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
-  const [cursor, setCursor] = useState({ line: 1, column: 1 });
+  const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const editorRef = useRef<ReactCodeMirrorRef>(null);
 
-  const html = useMemo(() => DOMPurify.sanitize(marked.parse(content, { async: false })), [content]);
+  const html = useMemo(() => renderMarkdown(content), [content]);
 
   const cursorTracker = useMemo(
     () =>
@@ -68,45 +44,28 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
         if (!update.docChanged && !update.selectionSet) return;
         const pos = update.state.selection.main.head;
         const line = update.state.doc.lineAt(pos);
-        setCursor({ line: line.number, column: pos - line.from + 1 });
+        setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
       }),
     []
   );
 
-  function run(command: md.Command) {
+  function run(command: Command) {
     const view = editorRef.current?.view;
     if (view) command(view);
   }
 
   return (
     <div className="editor-area">
-      <div className="editor-toolbar">
-        <div className="format-toolbar">
-          {toolbar.map((group, i) => (
-            <div className="format-group" key={i}>
-              {group.map((btn) => (
-                <button
-                  key={btn.title}
-                  className="format-btn"
-                  title={btn.title}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    run(btn.run);
-                  }}
-                >
-                  {btn.label}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="toolbar-right">
-          <button className={`toggle-btn ${previewVisible ? 'active' : ''}`} onClick={() => setPreviewVisible((v) => !v)}>
-            {previewVisible ? 'Hide Preview' : 'Show Preview'}
-          </button>
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-        </div>
-      </div>
+      <Toolbar blockLabel={blockTypeOf(cursor.text)} onRun={run}>
+        <button
+          className={`tool-btn ${previewVisible ? 'open' : ''}`}
+          title={previewVisible ? 'Hide preview' : 'Show preview'}
+          onClick={() => setPreviewVisible((v) => !v)}
+        >
+          <Icon name="eye" />
+        </button>
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+      </Toolbar>
       <div className="editor-panes">
         <div className="editor-pane">
           <div className="editor-scroll">

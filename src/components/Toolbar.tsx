@@ -1,0 +1,157 @@
+import { useCallback, useState, type ReactNode } from 'react';
+import * as md from '../markdownCommands';
+import { COLORS, PANEL_KINDS } from '../markdownRender';
+import { ContextMenu } from './ContextMenu';
+import { Icon, type IconName } from './Icon';
+
+interface MenuItem {
+  label: string;
+  icon?: ReactNode;
+  run: md.Command;
+}
+
+type Tool =
+  | { title: string; icon: IconName; run: md.Command }
+  | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' };
+
+const EMOJIS = [
+  '😀', '😂', '😊', '😍', '🤔', '😎', '😢', '😡', '👍', '👎', '👏', '🙏', '🎉', '🔥', '✅', '❌',
+  '⚠️', '💡', '📌', '📎', '📅', '⭐', '❤️', '🚀', '👀', '💬', '📝', '🔗', '🐛', '✨', '➡️', '❓',
+];
+
+const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const swatch = (tone: string) => <span className={`swatch tone-${tone}`} />;
+
+const TOOL_GROUPS: Tool[][] = [
+  [
+    { title: 'Bold', icon: 'bold', run: md.bold },
+    { title: 'Underline', icon: 'underline', run: md.underline },
+    { title: 'Italic', icon: 'italic', run: md.italic },
+    {
+      title: 'More formatting',
+      items: [
+        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough },
+        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode },
+      ],
+    },
+  ],
+  [
+    { title: 'Bullet list', icon: 'list', run: md.bulletList },
+    { title: 'Numbered list', icon: 'list-ordered', run: md.numberedList },
+    {
+      title: 'Text color',
+      icon: 'text-color',
+      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c) })),
+    },
+  ],
+  [
+    { title: 'Task', icon: 'square-check', run: md.taskList },
+    { title: 'Image', icon: 'image', run: md.image },
+    { title: 'Mention', icon: 'at-sign', run: md.mention },
+    { title: 'Emoji', icon: 'smile', layout: 'grid', items: EMOJIS.map((e) => ({ label: e, run: md.emoji(e) })) },
+    { title: 'Columns', icon: 'columns', run: md.columns },
+    {
+      title: 'Panel',
+      icon: 'info',
+      items: PANEL_KINDS.map((kind) => ({ label: `${capitalize(kind)} panel`, icon: swatch(kind), run: md.panel(kind) })),
+    },
+    { title: 'Expand', icon: 'expand', run: md.expand },
+    { title: 'Table', icon: 'table', run: md.table },
+    {
+      title: 'Status',
+      icon: 'tag',
+      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.status(c) })),
+    },
+    {
+      title: 'Insert',
+      icon: 'plus',
+      items: [
+        { label: 'Divider', run: md.divider },
+        { label: 'Code block', icon: <Icon name="code" />, run: md.codeBlock },
+        { label: 'Date', run: md.date },
+      ],
+    },
+  ],
+  [{ title: 'Link', icon: 'link', run: md.link }],
+  [
+    { title: 'Undo', icon: 'undo', run: md.undo },
+    { title: 'Redo', icon: 'redo', run: md.redo },
+  ],
+];
+
+interface ToolbarProps {
+  blockLabel: string;
+  onRun: (command: md.Command) => void;
+  children?: ReactNode;
+}
+
+export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
+  const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+
+  const blockTool: Tool = {
+    title: 'Text style',
+    icon: 'type',
+    label: blockLabel,
+    items: md.blockTypes.map((type) => ({ label: type.label, run: md.setBlock(type.prefix) })),
+  };
+  const groups = [[blockTool], ...TOOL_GROUPS];
+  const openTool = groups.flat().find((tool) => tool.title === open?.title);
+
+  function toggleMenu(e: React.MouseEvent, title: string) {
+    if (open?.title === title) return setOpen(null);
+    const rect = e.currentTarget.getBoundingClientRect();
+    setOpen({ title, x: rect.left, y: rect.bottom + 4 });
+  }
+
+  function renderTool(tool: Tool) {
+    const keepEditorFocus = (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    if ('run' in tool) {
+      return (
+        <button key={tool.title} className="tool-btn" title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}>
+          <Icon name={tool.icon} />
+        </button>
+      );
+    }
+    return (
+      <button
+        key={tool.title}
+        className={`tool-btn menu-btn ${open?.title === tool.title ? 'open' : ''}`}
+        title={tool.title}
+        onMouseDown={keepEditorFocus}
+        onClick={(e) => toggleMenu(e, tool.title)}
+      >
+        {tool.icon && <Icon name={tool.icon} />}
+        {tool.label && <span className="tool-label">{tool.label}</span>}
+        <span className="chevron">
+          <Icon name="chevron-down" />
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="editor-toolbar">
+      <div className="format-toolbar">
+        {groups.map((group, i) => (
+          <div className="format-group" key={i}>
+            {group.map(renderTool)}
+          </div>
+        ))}
+      </div>
+      <div className="toolbar-right">{children}</div>
+      {open && openTool && 'items' in openTool && (
+        <ContextMenu
+          x={open.x}
+          y={open.y}
+          layout={openTool.layout}
+          actions={openTool.items.map((item) => ({ ...item, run: () => onRun(item.run) }))}
+          onClose={close}
+        />
+      )}
+    </div>
+  );
+}
