@@ -171,7 +171,9 @@ export function Sidebar({
         }}
         onClick={() => onSelect(note.id)}
       >
-        <span className="item-icon note-icon">{initialFor(note)}</span>
+        <span className={`item-icon note-icon ${note.id === activeId ? 'active' : ''}`}>
+          {initialFor(note)}
+        </span>
         <div className="note-item-text">
           <div className="note-item-title">{titleFor(note)}</div>
           <div className="note-item-preview">{previewFor(note)}</div>
