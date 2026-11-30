@@ -60,8 +60,7 @@ export function Sidebar({
 
   const noteById = new Map(notes.map((n) => [n.id, n]));
   const folderById = new Map(folders.map((f) => [f.id, f]));
-  const activeNote = activeId ? noteById.get(activeId) : undefined;
-  const openFolderIds = new Set(pathTo(folders, activeNote?.folderId ?? null));
+  const openFolderIds = new Set(folders.filter((f) => !closed.has(f.id)).map((f) => f.id));
 
   function nameOf(item: ItemRef): string {
     if (item.type === 'note') return titleOf(noteById.get(item.id)?.content ?? '');
@@ -239,7 +238,7 @@ export function Sidebar({
         >
           <span className="folder-disclosure">{open ? '▾' : '▸'}</span>
           <span className="folder-icon">
-            <FolderIcon open={openFolderIds.has(folder.id)} />
+            <FolderIcon open={open} />
           </span>
           {renaming?.id === folder.id ? (
             renderRenameInput(item)
