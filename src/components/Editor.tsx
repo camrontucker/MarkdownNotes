@@ -5,10 +5,13 @@ import { EditorView } from '@codemirror/view';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { markdownCommands } from '../markdownCommands';
+import type { Theme } from '../useTheme';
 
 interface EditorProps {
   content: string;
   onChange: (content: string) => void;
+  theme: Theme;
+  onToggleTheme: () => void;
 }
 
 const editorTheme = EditorView.theme({
@@ -48,7 +51,7 @@ const toolbarGroups: ToolbarButton[][] = [
   ],
 ];
 
-export function Editor({ content, onChange }: EditorProps) {
+export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useState(true);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
 
@@ -85,12 +88,21 @@ export function Editor({ content, onChange }: EditorProps) {
             </div>
           ))}
         </div>
-        <button
-          className={`toggle-btn ${previewVisible ? 'active' : ''}`}
-          onClick={() => setPreviewVisible((v) => !v)}
-        >
-          {previewVisible ? 'Hide Preview' : 'Show Preview'}
-        </button>
+        <div className="toolbar-right">
+          <button
+            className={`toggle-btn ${previewVisible ? 'active' : ''}`}
+            onClick={() => setPreviewVisible((v) => !v)}
+          >
+            {previewVisible ? 'Hide Preview' : 'Show Preview'}
+          </button>
+          <button
+            className="theme-toggle-btn"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={onToggleTheme}
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
+        </div>
       </div>
       <div className="editor-panes">
         <div className="pane editor-pane">
@@ -98,7 +110,7 @@ export function Editor({ content, onChange }: EditorProps) {
             ref={editorRef}
             value={content}
             height="100%"
-            theme="light"
+            theme={theme}
             extensions={[markdown(), editorTheme]}
             onChange={onChange}
             basicSetup={{ lineNumbers: false, foldGutter: false }}

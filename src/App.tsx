@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Sidebar } from './components/Sidebar';
 import { Editor } from './components/Editor';
 import { loadNotes, saveNotes } from './storage';
+import { useTheme } from './useTheme';
 import type { Note } from './types';
 import './App.css';
 
@@ -29,6 +30,7 @@ function App() {
   });
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     saveNotes(notes);
@@ -79,9 +81,17 @@ function App() {
         onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
       />
       {activeNote ? (
-        <Editor content={activeNote.content} onChange={handleContentChange} />
+        <Editor
+          content={activeNote.content}
+          onChange={handleContentChange}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
       ) : (
         <div className="editor-area empty-editor">
+          <button className="theme-toggle-btn empty-theme-toggle" title="Toggle theme" onClick={toggleTheme}>
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
           <p>Select or create a note to get started.</p>
         </div>
       )}
