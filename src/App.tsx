@@ -28,6 +28,7 @@ function App() {
     return existing.length > 0 ? existing : [makeNote()];
   });
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     saveNotes(notes);
@@ -74,6 +75,8 @@ function App() {
         onSelect={handleSelect}
         onNew={handleNew}
         onDelete={handleDelete}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
       />
       {activeNote ? (
         <Editor content={activeNote.content} onChange={handleContentChange} />

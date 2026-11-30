@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import { useMemo, useRef, useState } from 'react';
+import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { markdownCommands } from '../markdownCommands';
 
 interface EditorProps {
   content: string;
@@ -16,17 +17,74 @@ const editorTheme = EditorView.theme({
   '.cm-content': { padding: '16px 0' },
 });
 
+interface ToolbarButton {
+  label: string;
+  title: string;
+  command: keyof typeof markdownCommands;
+}
+
+const toolbarGroups: ToolbarButton[][] = [
+  [
+    { label: 'H1', title: 'Heading 1', command: 'h1' },
+    { label: 'H2', title: 'Heading 2', command: 'h2' },
+    { label: 'H3', title: 'Heading 3', command: 'h3' },
+  ],
+  [
+    { label: 'B', title: 'Bold', command: 'bold' },
+    { label: 'I', title: 'Italic', command: 'italic' },
+    { label: 'S', title: 'Strikethrough', command: 'strikethrough' },
+  ],
+  [
+    { label: '•', title: 'Bullet list', command: 'bulletList' },
+    { label: '1.', title: 'Numbered list', command: 'numberedList' },
+    { label: '☑', title: 'Task list', command: 'taskList' },
+  ],
+  [
+    { label: '❝', title: 'Blockquote', command: 'blockquote' },
+    { label: '</>', title: 'Inline code', command: 'inlineCode' },
+    { label: '{ }', title: 'Code block', command: 'codeBlock' },
+    { label: '🔗', title: 'Link', command: 'link' },
+    { label: '―', title: 'Horizontal rule', command: 'horizontalRule' },
+  ],
+];
+
 export function Editor({ content, onChange }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useState(true);
+  const editorRef = useRef<ReactCodeMirrorRef>(null);
 
   const html = useMemo(() => {
     const rawHtml = marked.parse(content, { async: false }) as string;
     return DOMPurify.sanitize(rawHtml);
   }, [content]);
 
+  function runCommand(command: keyof typeof markdownCommands) {
+    const view = editorRef.current?.view;
+    if (!view) return;
+    markdownCommands[command](view);
+  }
+
   return (
     <div className="editor-area">
       <div className="editor-toolbar">
+        <div className="format-toolbar">
+          {toolbarGroups.map((group, i) => (
+            <div className="format-group" key={i}>
+              {group.map((btn) => (
+                <button
+                  key={btn.command}
+                  className="format-btn"
+                  title={btn.title}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    runCommand(btn.command);
+                  }}
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
         <button
           className={`toggle-btn ${previewVisible ? 'active' : ''}`}
           onClick={() => setPreviewVisible((v) => !v)}
@@ -37,6 +95,7 @@ export function Editor({ content, onChange }: EditorProps) {
       <div className="editor-panes">
         <div className="pane editor-pane">
           <CodeMirror
+            ref={editorRef}
             value={content}
             height="100%"
             theme="light"
