@@ -103,7 +103,7 @@ export function Sidebar({
     }
     return [
       rename,
-      { label: 'New folder', icon: '🗀', run: () => createFolderIn(item.id) },
+      { label: 'New folder', icon: <FolderIcon open={false} />, run: () => createFolderIn(item.id) },
       { label: 'New note', icon: '+', run: () => createNoteIn(item.id) },
       { label: 'Delete folder', icon: '×', danger: true, run: () => onDelete(item) },
     ];
@@ -306,7 +306,7 @@ export function Sidebar({
             +
           </button>
           <button className="square-btn" title="New folder" onClick={() => createFolderIn(null)}>
-            🗀
+            <FolderIcon open={false} />
           </button>
           <button className="square-btn" title="Collapse sidebar" onClick={onToggleCollapsed}>
             «

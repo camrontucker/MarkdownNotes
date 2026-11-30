@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 export interface MenuAction {
   label: string;
-  icon?: string;
+  icon?: ReactNode;
   danger?: boolean;
   run: () => void;
 }
