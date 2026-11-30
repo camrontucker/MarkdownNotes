@@ -653,6 +653,17 @@ body.resizing {
   color: white;
 }
 
+.table-tools button.delete {
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.table-tools button.delete:hover {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: white;
+}
+
 .table-tools .icon {
   width: 12px;
   height: 12px;

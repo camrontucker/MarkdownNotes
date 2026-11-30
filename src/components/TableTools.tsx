@@ -6,6 +6,9 @@ interface TableToolsProps {
   onEdit: () => void;
 }
 
+/** Changes the table around a cell and returns the cell to put the caret in, if any. */
+type Change = (cell: HTMLTableCellElement) => HTMLTableCellElement | undefined;
+
 function addRowAfter(cell: HTMLTableCellElement): HTMLTableCellElement {
   const row = cell.parentElement as HTMLTableRowElement;
   const table = row.closest('table')!;
@@ -28,14 +31,35 @@ function addColumnAfter(cell: HTMLTableCellElement): HTMLTableCellElement {
   return table.rows[0].cells[index];
 }
 
-function selectCellContents(cell: HTMLTableCellElement) {
+/** Removes the cell's row and returns a neighbouring cell for the caret. */
+function deleteRow(cell: HTMLTableCellElement): HTMLTableCellElement | undefined {
+  const row = cell.parentElement as HTMLTableRowElement;
+  const table = row.closest('table')!;
+  const neighbour = table.rows[row.rowIndex + 1] ?? table.rows[row.rowIndex - 1];
+  row.remove();
+  return neighbour?.cells[cell.cellIndex];
+}
+
+/** Removes the cell's column and returns a neighbouring cell for the caret. */
+function deleteColumn(cell: HTMLTableCellElement): HTMLTableCellElement | undefined {
+  const index = cell.cellIndex;
+  const row = cell.parentElement as HTMLTableRowElement;
+  for (const r of cell.closest('table')!.rows) r.cells[index]?.remove();
+  return row.cells[index] ?? row.cells[index - 1];
+}
+
+function placeCaret(cell: HTMLTableCellElement | undefined) {
+  if (!cell) return;
   const range = document.createRange();
   range.selectNodeContents(cell);
   getSelection()?.removeAllRanges();
   getSelection()?.addRange(range);
 }
 
-/** "+" buttons on the hovered cell's row (left edge) and column (top edge) for inserting after them. */
+/**
+ * Buttons around the hovered cell: "+" on the left/top edges inserts a row below / column to the
+ * right; "×" on the right/bottom edges deletes its row / column.
+ */
 export function TableTools({ cell, onEdit }: TableToolsProps) {
   const table = cell.closest('table');
   const pane = cell.closest<HTMLElement>('.preview-pane');
@@ -47,31 +71,54 @@ export function TableTools({ cell, onEdit }: TableToolsProps) {
   const x = (clientX: number) => clientX - paneRect.left + pane.scrollLeft;
   const y = (clientY: number) => clientY - paneRect.top + pane.scrollTop;
 
-  const edit = (change: (cell: HTMLTableCellElement) => HTMLTableCellElement) => {
+  const inHeader = cell.parentElement?.parentElement?.nodeName === 'THEAD';
+  const onlyColumn = (cell.parentElement as HTMLTableRowElement).cells.length === 1;
+
+  const tools: { title: string; icon: 'plus' | 'x'; left: number; top: number; change: Change; hidden?: boolean }[] = [
+    { title: 'Insert row below', icon: 'plus', left: x(tableRect.left) - 22, top: y(cellRect.bottom) - 10, change: addRowAfter },
+    { title: 'Insert column to the right', icon: 'plus', left: x(cellRect.right) - 10, top: y(tableRect.top) - 22, change: addColumnAfter },
+    // Markdown tables always need a header row, so it can't be deleted.
+    {
+      title: 'Delete row',
+      icon: 'x',
+      left: x(tableRect.right) + 2,
+      top: y((cellRect.top + cellRect.bottom) / 2) - 10,
+      change: deleteRow,
+      hidden: inHeader,
+    },
+    {
+      title: 'Delete column',
+      icon: 'x',
+      left: x((cellRect.left + cellRect.right) / 2) - 10,
+      top: y(tableRect.bottom) + 2,
+      change: deleteColumn,
+      hidden: onlyColumn,
+    },
+  ];
+
+  const edit = (change: Change) => {
     // Focus first so the preview isn't re-rendered underneath the DOM change.
     preview.focus();
-    selectCellContents(change(cell));
+    placeCaret(change(cell));
     onEdit();
   };
 
   return (
     <div className="table-tools">
-      <button
-        title="Insert row below"
-        style={{ left: x(tableRect.left) - 22, top: y(cellRect.bottom) - 10 }}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => edit(addRowAfter)}
-      >
-        <Icon name="plus" />
-      </button>
-      <button
-        title="Insert column to the right"
-        style={{ left: x(cellRect.right) - 10, top: y(tableRect.top) - 22 }}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => edit(addColumnAfter)}
-      >
-        <Icon name="plus" />
-      </button>
+      {tools
+        .filter((tool) => !tool.hidden)
+        .map((tool) => (
+          <button
+            key={tool.title}
+            title={tool.title}
+            className={tool.icon === 'x' ? 'delete' : undefined}
+            style={{ left: tool.left, top: tool.top }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => edit(tool.change)}
+          >
+            <Icon name={tool.icon} />
+          </button>
+        ))}
     </div>
   );
 }

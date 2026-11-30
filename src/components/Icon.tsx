@@ -28,7 +28,8 @@ const PATHS = {
   'text-color': 'M6 16l6-12 6 12 M8.5 11h7 M4 20h16',
   type: 'M4 7V4h16v3 M9 20h6 M12 4v16',
   underline: 'M6 4v6a6 6 0 0 0 12 0V4 M4 20h16',
-  undo: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  x: 'M18 6L6 18 M6 6l12 12',
+  undo:'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
 };
 
 export type IconName = keyof typeof PATHS;
