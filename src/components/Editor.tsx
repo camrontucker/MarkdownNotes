@@ -7,7 +7,7 @@ import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
-import { sourceRangeOf } from '../previewSelection';
+import { selectInPreview, sourceRangeOf } from '../previewSelection';
 import { useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
 import { Icon } from './Icon';
@@ -42,6 +42,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   const [hoveredTable, setHoveredTable] = useState<HTMLTableElement | null>(null);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const returnToPreview = useRef(false);
 
   const html = useMemo(() => renderMarkdown(content), [content]);
 
@@ -59,6 +60,14 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   useEffect(() => {
     const preview = previewRef.current;
     if (preview && document.activeElement !== preview) preview.innerHTML = html;
+    // After a toolbar command started from the preview, hand the caret back to it.
+    const view = editorRef.current?.view;
+    if (preview && view && returnToPreview.current) {
+      returnToPreview.current = false;
+      const { from, to } = view.state.selection.main;
+      preview.focus();
+      selectInPreview(preview, view.state.doc.toString(), from, to);
+    }
   }, [html, previewVisible]);
 
   const extensions = useMemo(() => {
@@ -80,6 +89,9 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
       const range = sourceRangeOf(preview, view.state.doc.toString());
       view.focus();
       if (range) view.dispatch({ selection: EditorSelection.range(range.from, range.to), scrollIntoView: true });
+      command(view);
+      returnToPreview.current = true;
+      return;
     }
     command(view);
   }

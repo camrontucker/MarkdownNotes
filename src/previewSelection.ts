@@ -14,6 +14,42 @@ function countOf(text: string, needle: string): number {
   return count;
 }
 
+/** DOM position of a character offset into the element's text. */
+function domPoint(root: HTMLElement, offset: number): { node: Node; offset: number } | null {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0;
+    if (offset <= length) return { node, offset };
+    offset -= length;
+  }
+  return null;
+}
+
+const LINE_MARKER = /^\s*(#{1,6}\s|>\s|([-*+]|\d+\.)\s(\[[ x]\]\s)?)/;
+
+/**
+ * The reverse of sourceRangeOf: selects in the preview the text at source[from, to), or for a
+ * caret, places it after the rendered text that leads up to it on its line.
+ */
+export function selectInPreview(preview: HTMLElement, source: string, from: number, to: number): void {
+  const text = preview.textContent ?? '';
+  const lineStart = source.lastIndexOf('\n', from - 1) + 1;
+  const needle = from === to ? source.slice(lineStart, from).replace(LINE_MARKER, '').slice(-30) : source.slice(from, to);
+  if (!needle.trim()) return;
+  const sourceIndex = from === to ? from - needle.length : from;
+  const at = nthIndexOf(text, needle, countOf(source.slice(0, sourceIndex), needle));
+  const start = at === -1 ? text.indexOf(needle) : at;
+  if (start === -1) return;
+  const startPoint = domPoint(preview, from === to ? start + needle.length : start);
+  const endPoint = domPoint(preview, start + needle.length);
+  if (!startPoint || !endPoint) return;
+  const range = document.createRange();
+  range.setStart(startPoint.node, startPoint.offset);
+  range.setEnd(endPoint.node, endPoint.offset);
+  getSelection()?.removeAllRanges();
+  getSelection()?.addRange(range);
+}
+
 /**
  * Maps the selection inside the rendered preview to a range in the markdown source by
  * matching the selected text (or, for a bare caret, the text just before it), using how
