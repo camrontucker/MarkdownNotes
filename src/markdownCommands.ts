@@ -105,10 +105,12 @@ export const taskList = togglePrefix('- [ ] ', LIST);
 
 export const codeBlock = insertBlock('```\ncode\n```', 'code');
 export const divider = insertBlock('---');
-export const table = insertBlock(
-  '| Header | Header | Header |\n| --- | --- | --- |\n| Cell | Cell | Cell |\n| Cell | Cell | Cell |',
-  'Header'
-);
+/** A `rows` × `columns` table whose first row is the header. */
+export const table = (rows: number, columns: number): Command => {
+  const row = (cell: (c: number) => string) => `| ${Array.from({ length: columns }, (_, c) => cell(c + 1)).join(' | ')} |`;
+  const lines = [row((c) => `Header ${c}`), row(() => '---'), ...Array.from({ length: rows - 1 }, () => row(() => '   '))];
+  return insertBlock(lines.join('\n'), 'Header 1');
+};
 /** The opening `:::kind` line of the panel containing `lineNumber`, if any. */
 function enclosingPanel(doc: Text, lineNumber: number): Line | null {
   for (let n = lineNumber; n >= 1; n--) {

@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Popover } from './Popover';
 
 export interface MenuAction {
   label: string;
@@ -17,28 +18,12 @@ interface ContextMenuProps {
 }
 
 export function ContextMenu({ x, y, actions, layout = 'list', onClose }: ContextMenuProps) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const closeOnOutsidePress = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
-    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('mousedown', closeOnOutsidePress);
-    window.addEventListener('keydown', closeOnEscape);
-    window.addEventListener('scroll', onClose, true);
-    return () => {
-      window.removeEventListener('mousedown', closeOnOutsidePress);
-      window.removeEventListener('keydown', closeOnEscape);
-      window.removeEventListener('scroll', onClose, true);
-    };
-  }, [onClose]);
-
   return (
-    <div ref={ref} className={`context-menu ${layout}`} style={{ left: x, top: y }}>
+    <Popover x={x} y={y} className={`context-menu ${layout}`} onClose={onClose}>
       {actions.map((action) => (
         <button
           key={action.label}
           className={action.danger ? 'danger' : undefined}
-          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             action.run();
             onClose();
@@ -48,6 +33,6 @@ export function ContextMenu({ x, y, actions, layout = 'list', onClose }: Context
           {action.label}
         </button>
       ))}
-    </div>
+    </Popover>
   );
 }

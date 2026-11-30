@@ -3,6 +3,8 @@ import * as md from '../markdownCommands';
 import { COLORS, PANEL_KINDS } from '../markdownRender';
 import { ContextMenu } from './ContextMenu';
 import { Icon, type IconName } from './Icon';
+import { Popover } from './Popover';
+import { TableSizePicker } from './TableSizePicker';
 
 interface MenuItem {
   label: string;
@@ -12,7 +14,8 @@ interface MenuItem {
 
 type Tool =
   | { title: string; icon: IconName; run: md.Command }
-  | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' };
+  | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' }
+  | { title: string; icon: IconName; popover: (pick: (command: md.Command) => void) => ReactNode };
 
 const EMOJIS = [
   '😀', '😂', '😊', '😍', '🤔', '😎', '😢', '😡', '👍', '👎', '👏', '🙏', '🎉', '🔥', '✅', '❌',
@@ -56,7 +59,11 @@ const TOOL_GROUPS: Tool[][] = [
       items: PANEL_KINDS.map((kind) => ({ label: `${capitalize(kind)} panel`, icon: swatch(kind), run: md.panel(kind) })),
     },
     { title: 'Expand', icon: 'expand', run: md.expand },
-    { title: 'Table', icon: 'table', run: md.table },
+    {
+      title: 'Table',
+      icon: 'table',
+      popover: (pick) => <TableSizePicker onPick={(rows, columns) => pick(md.table(rows, columns))} />,
+    },
     {
       title: 'Status',
       icon: 'tag',
@@ -125,7 +132,7 @@ export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
         onClick={(e) => toggleMenu(e, tool.title)}
       >
         {tool.icon && <Icon name={tool.icon} />}
-        {tool.label && <span className="tool-label">{tool.label}</span>}
+        {'label' in tool && tool.label && <span className="tool-label">{tool.label}</span>}
         <span className="chevron">
           <Icon name="chevron-down" />
         </span>
@@ -151,6 +158,14 @@ export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
           actions={openTool.items.map((item) => ({ ...item, run: () => onRun(item.run) }))}
           onClose={close}
         />
+      )}
+      {open && openTool && 'popover' in openTool && (
+        <Popover x={open.x} y={open.y} onClose={close}>
+          {openTool.popover((command) => {
+            onRun(command);
+            close();
+          })}
+        </Popover>
       )}
     </div>
   );
