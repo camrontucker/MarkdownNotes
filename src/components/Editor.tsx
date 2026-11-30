@@ -42,7 +42,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   const [previewVisible, setPreviewVisible] = useState(true);
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
-  const [hoveredTable, setHoveredTable] = useState<HTMLTableElement | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<HTMLTableCellElement | null>(null);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const returnToPreview = useRef(false);
@@ -53,10 +53,16 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
     if (previewRef.current) onChange(htmlToMarkdown(previewRef.current));
   }
 
-  function trackHoveredTable(e: React.MouseEvent) {
+  // Keep the current cell while the pointer is in the margin around its table, where the + buttons sit.
+  function trackHoveredCell(e: React.MouseEvent) {
     const target = e.target as HTMLElement;
     if (target.closest('.table-tools')) return;
-    setHoveredTable(target.closest<HTMLTableElement>('.markdown-preview table'));
+    const cell = target.closest<HTMLTableCellElement>('.markdown-preview td, .markdown-preview th');
+    if (cell) return setHoveredCell(cell);
+    const rect = hoveredCell?.closest('table')?.getBoundingClientRect();
+    const nearTable =
+      rect && e.clientX > rect.left - 32 && e.clientX < rect.right + 32 && e.clientY > rect.top - 32 && e.clientY < rect.bottom + 32;
+    if (!nearTable) setHoveredCell(null);
   }
 
   // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
@@ -135,8 +141,8 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
             <div
               className="preview-pane"
               style={{ width: previewWidth }}
-              onMouseOver={trackHoveredTable}
-              onMouseLeave={() => setHoveredTable(null)}
+              onMouseMove={trackHoveredCell}
+              onMouseLeave={() => setHoveredCell(null)}
             >
               <div
                 ref={previewRef}
@@ -153,7 +159,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
                   run(command);
                 }}
               />
-              {hoveredTable && <TableTools table={hoveredTable} onEdit={syncFromPreview} />}
+              {hoveredCell && <TableTools cell={hoveredCell} onEdit={syncFromPreview} />}
             </div>
           </>
         )}

@@ -1,25 +1,31 @@
 import { Icon } from './Icon';
 
 interface TableToolsProps {
-  table: HTMLTableElement;
+  /** The hovered cell; new rows and columns are inserted after its row and column. */
+  cell: HTMLTableCellElement;
   onEdit: () => void;
 }
 
-function addRow(table: HTMLTableElement): HTMLTableCellElement {
-  const columns = table.rows[0]?.cells.length ?? 1;
-  const row = (table.tBodies[0] ?? table.createTBody()).insertRow();
-  for (let i = 0; i < columns; i++) row.insertCell();
-  return row.cells[0];
+function addRowAfter(cell: HTMLTableCellElement): HTMLTableCellElement {
+  const row = cell.parentElement as HTMLTableRowElement;
+  const table = row.closest('table')!;
+  const inHeader = row.parentElement?.nodeName === 'THEAD';
+  const section = inHeader ? (table.tBodies[0] ?? table.createTBody()) : (row.parentElement as HTMLTableSectionElement);
+  const added = section.insertRow(inHeader ? 0 : row.sectionRowIndex + 1);
+  for (let i = 0; i < row.cells.length; i++) added.insertCell();
+  return added.cells[cell.cellIndex];
 }
 
-function addColumn(table: HTMLTableElement): HTMLTableCellElement {
+function addColumnAfter(cell: HTMLTableCellElement): HTMLTableCellElement {
+  const index = cell.cellIndex + 1;
+  const table = cell.closest('table')!;
   for (const row of table.rows) {
     const inHeader = row.parentElement?.nodeName === 'THEAD';
-    const cell = document.createElement(inHeader ? 'th' : 'td');
-    if (inHeader) cell.textContent = `Header ${row.cells.length + 1}`;
-    row.appendChild(cell);
+    const added = document.createElement(inHeader ? 'th' : 'td');
+    if (inHeader) added.textContent = `Header ${index + 1}`;
+    row.insertBefore(added, row.cells[index] ?? null);
   }
-  return table.rows[0].cells[table.rows[0].cells.length - 1];
+  return table.rows[0].cells[index];
 }
 
 function selectCellContents(cell: HTMLTableCellElement) {
@@ -29,38 +35,40 @@ function selectCellContents(cell: HTMLTableCellElement) {
   getSelection()?.addRange(range);
 }
 
-/** "+" buttons below and beside a hovered preview table for adding a row or a column. */
-export function TableTools({ table, onEdit }: TableToolsProps) {
-  const pane = table.closest<HTMLElement>('.preview-pane');
-  const preview = table.closest<HTMLElement>('.markdown-preview');
-  if (!table.isConnected || !pane || !preview) return null;
-  const tableRect = table.getBoundingClientRect();
+/** "+" buttons on the hovered cell's row (left edge) and column (top edge) for inserting after them. */
+export function TableTools({ cell, onEdit }: TableToolsProps) {
+  const table = cell.closest('table');
+  const pane = cell.closest<HTMLElement>('.preview-pane');
+  const preview = cell.closest<HTMLElement>('.markdown-preview');
+  if (!cell.isConnected || !table || !pane || !preview) return null;
   const paneRect = pane.getBoundingClientRect();
-  const left = tableRect.left - paneRect.left + pane.scrollLeft;
-  const top = tableRect.top - paneRect.top + pane.scrollTop;
+  const tableRect = table.getBoundingClientRect();
+  const cellRect = cell.getBoundingClientRect();
+  const x = (clientX: number) => clientX - paneRect.left + pane.scrollLeft;
+  const y = (clientY: number) => clientY - paneRect.top + pane.scrollTop;
 
-  const edit = (change: (table: HTMLTableElement) => HTMLTableCellElement) => {
+  const edit = (change: (cell: HTMLTableCellElement) => HTMLTableCellElement) => {
     // Focus first so the preview isn't re-rendered underneath the DOM change.
     preview.focus();
-    selectCellContents(change(table));
+    selectCellContents(change(cell));
     onEdit();
   };
 
   return (
     <div className="table-tools">
       <button
-        title="Add row"
-        style={{ left: left + tableRect.width / 2 - 10, top: top + tableRect.height + 4 }}
+        title="Insert row below"
+        style={{ left: x(tableRect.left) - 22, top: y(cellRect.bottom) - 10 }}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => edit(addRow)}
+        onClick={() => edit(addRowAfter)}
       >
         <Icon name="plus" />
       </button>
       <button
-        title="Add column"
-        style={{ left: left + tableRect.width + 4, top: top + tableRect.height / 2 - 10 }}
+        title="Insert column to the right"
+        style={{ left: x(cellRect.right) - 10, top: y(tableRect.top) - 22 }}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => edit(addColumn)}
+        onClick={() => edit(addColumnAfter)}
       >
         <Icon name="plus" />
       </button>
