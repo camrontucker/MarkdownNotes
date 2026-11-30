@@ -1,0 +1,191 @@
+.app {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  background: #f5f5f5;
+  border-right: 1px solid #ddd;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+.sidebar-header h1 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.new-note-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: #2563eb;
+  color: white;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.new-note-btn:hover {
+  background: #1d4ed8;
+}
+
+.note-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.empty-state {
+  padding: 16px;
+  color: #888;
+  font-size: 14px;
+}
+
+.note-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.note-item:hover {
+  background: #ebebeb;
+}
+
+.note-item.active {
+  background: #dbe6fd;
+}
+
+.note-item-text {
+  overflow: hidden;
+}
+
+.note-item-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note-item-preview {
+  font-size: 12px;
+  color: #777;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delete-btn {
+  border: none;
+  background: transparent;
+  color: #999;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.delete-btn:hover {
+  color: #d33;
+}
+
+.editor-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor-toolbar {
+  padding: 8px 16px;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.toggle-btn {
+  border: 1px solid #ccc;
+  background: white;
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toggle-btn.active {
+  background: #eef2ff;
+  border-color: #2563eb;
+}
+
+.editor-panes {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.pane {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.editor-pane {
+  border-right: 1px solid #ddd;
+}
+
+.preview-pane {
+  padding: 16px 24px;
+}
+
+.markdown-preview {
+  max-width: 800px;
+}
+
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3 {
+  margin-top: 1.2em;
+}
+
+.markdown-preview code {
+  background: #f0f0f0;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+.markdown-preview pre code {
+  display: block;
+  padding: 12px;
+  overflow-x: auto;
+}
+
+.markdown-preview blockquote {
+  border-left: 4px solid #ddd;
+  margin-left: 0;
+  padding-left: 12px;
+  color: #666;
+}
+
+.empty-editor {
+  align-items: center;
+  justify-content: center;
+  color: #888;
+}
