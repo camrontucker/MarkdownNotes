@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
 import { ThemeToggle } from './components/ThemeToggle';
 import { wouldCreateCycle } from './folderTree';
-import { withTitle } from './noteText';
+import { titleOf, withTitle } from './noteText';
 import { useStoredList, useStoredNumber } from './storage';
 import type { Folder, ItemRef, Note } from './types';
 import { useTheme } from './useTheme';
@@ -27,7 +28,23 @@ function App() {
   const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);
   const { theme, toggleTheme } = useTheme();
 
+  const [pendingDelete, setPendingDelete] = useState<ItemRef | null>(null);
+  const cancelDelete = useCallback(() => setPendingDelete(null), []);
+
   const activeNote = notes.find((n) => n.id === activeId);
+
+  function deletePrompt(item: ItemRef) {
+    if (item.type === 'note') {
+      const content = notes.find((n) => n.id === item.id)?.content ?? '';
+      return { message: `Delete "${titleOf(content)}"?`, detail: 'This note will be permanently deleted.', confirmLabel: 'Delete note' };
+    }
+    const name = folders.find((f) => f.id === item.id)?.name ?? '';
+    return {
+      message: `Delete folder "${name}"?`,
+      detail: 'Its notes and folders will move up a level; they are not deleted.',
+      confirmLabel: 'Delete folder',
+    };
+  }
 
   function editNote(id: string, content: string) {
     setNotes((prev) => patchById(prev, id, { content, updatedAt: Date.now() }));
@@ -85,8 +102,18 @@ function App() {
         onCreateFolder={createFolder}
         onRename={rename}
         onMove={move}
-        onDelete={remove}
+        onDelete={setPendingDelete}
       />
+      {pendingDelete && (
+        <ConfirmDialog
+          {...deletePrompt(pendingDelete)}
+          onConfirm={() => {
+            remove(pendingDelete);
+            setPendingDelete(null);
+          }}
+          onCancel={cancelDelete}
+        />
+      )}
       {!collapsed && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
       {activeNote ? (
         <Editor
