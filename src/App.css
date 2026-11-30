@@ -144,6 +144,93 @@
   color: var(--danger);
 }
 
+.move-select {
+  flex-shrink: 0;
+  max-width: 72px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 2px 2px;
+}
+
+.folder-group {
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.folder-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.folder-header:hover {
+  background: var(--bg-hover);
+}
+
+.folder-disclosure {
+  width: 12px;
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.folder-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-rename-input {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 1px 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.folder-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.folder-group .note-item {
+  padding-left: 30px;
+}
+
+.folder-empty {
+  padding: 4px 12px 8px 30px;
+  font-size: 12px;
+}
+
 .editor-area {
   flex: 1;
   display: flex;

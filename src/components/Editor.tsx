@@ -18,6 +18,12 @@ const editorTheme = EditorView.theme({
   '&': { height: '100%', fontSize: '15px' },
   '.cm-scroller': { overflow: 'auto', fontFamily: "'SFMono-Regular', Consolas, Menlo, monospace" },
   '.cm-content': { padding: '16px 0' },
+  '.cm-gutters': { backgroundColor: 'transparent', border: 'none' },
+  '.cm-lineNumbers .cm-gutterElement': {
+    color: 'var(--text-muted)',
+    fontSize: '12px',
+    fontFamily: 'ui-monospace, Consolas, monospace',
+  },
 });
 
 interface ToolbarButton {

@@ -1,17 +1,33 @@
-import type { Note } from './types';
+import type { Folder, Note } from './types';
 
-const STORAGE_KEY = 'mdnotes.notes.v1';
+const NOTES_KEY = 'mdnotes.notes.v1';
+const FOLDERS_KEY = 'mdnotes.folders.v1';
 
 export function loadNotes(): Note[] {
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = localStorage.getItem(NOTES_KEY);
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as Note[];
+    const parsed = JSON.parse(raw) as Note[];
+    return parsed.map((n) => ({ folderId: null, ...n }));
   } catch {
     return [];
   }
 }
 
 export function saveNotes(notes: Note[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+}
+
+export function loadFolders(): Folder[] {
+  const raw = localStorage.getItem(FOLDERS_KEY);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as Folder[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFolders(folders: Folder[]): void {
+  localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
 }
