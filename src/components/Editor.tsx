@@ -10,6 +10,7 @@ import { useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
 import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
+import { TableTools } from './TableTools';
 import { ThemeToggle } from './ThemeToggle';
 import { Toolbar } from './Toolbar';
 
@@ -36,10 +37,21 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
   const [previewVisible, setPreviewVisible] = useState(true);
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
+  const [hoveredTable, setHoveredTable] = useState<HTMLTableElement | null>(null);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
   const html = useMemo(() => renderMarkdown(content), [content]);
+
+  function syncFromPreview() {
+    if (previewRef.current) onChange(htmlToMarkdown(previewRef.current));
+  }
+
+  function trackHoveredTable(e: React.MouseEvent) {
+    const target = e.target as HTMLElement;
+    if (target.closest('.table-tools')) return;
+    setHoveredTable(target.closest<HTMLTableElement>('.markdown-preview table'));
+  }
 
   // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
   useEffect(() => {
@@ -94,7 +106,12 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
         {previewVisible && (
           <>
             <ResizeHandle width={previewWidth} min={240} max={1000} direction={-1} onResize={setPreviewWidth} />
-            <div className="preview-pane" style={{ width: previewWidth }}>
+            <div
+              className="preview-pane"
+              style={{ width: previewWidth }}
+              onMouseOver={trackHoveredTable}
+              onMouseLeave={() => setHoveredTable(null)}
+            >
               <div
                 ref={previewRef}
                 className="markdown-preview"
@@ -102,8 +119,9 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
                 suppressContentEditableWarning
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
                 onBlur={() => previewRef.current && (previewRef.current.innerHTML = html)}
-                onInput={() => previewRef.current && onChange(htmlToMarkdown(previewRef.current))}
+                onInput={syncFromPreview}
               />
+              {hoveredTable && <TableTools table={hoveredTable} onEdit={syncFromPreview} />}
             </div>
           </>
         )}

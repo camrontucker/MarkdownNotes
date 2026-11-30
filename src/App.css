@@ -628,6 +628,34 @@ body.resizing {
   max-width: 75%;
   overflow: auto;
   padding: 16px 24px;
+  position: relative;
+}
+
+.table-tools button {
+  position: absolute;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--accent-border);
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+
+.table-tools button:hover {
+  background: var(--accent);
+  color: white;
+}
+
+.table-tools .icon {
+  width: 12px;
+  height: 12px;
 }
 
 .markdown-preview {
@@ -680,6 +708,12 @@ body.resizing {
 
 .markdown-preview th {
   background: var(--bg-sidebar);
+}
+
+/* An empty cell has no line box, so the caret is drawn at the wrong height; a zero-width char gives it one. */
+.markdown-preview td:empty::after,
+.markdown-preview th:empty::after {
+  content: '\200b';
 }
 
 .markdown-preview li:has(input[type='checkbox']) {
