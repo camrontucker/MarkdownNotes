@@ -10,6 +10,9 @@ import { RenameInput } from './RenameInput';
 /** A folder id, or null for the top level. */
 type Target = string | null;
 
+/** A context-menu action; those with an icon also get a row button unless `menuOnly`. */
+type RowAction = MenuAction & { menuOnly?: boolean };
+
 /** Where a dragged item would land: in `parent` at `index` (the end when omitted), shown beside a row or on a folder. */
 interface Drop {
   parent: Target;
@@ -102,8 +105,8 @@ export function Sidebar({
     setRenaming({ type: 'folder', id });
   }
 
-  function actionsFor(item: ItemRef): MenuAction[] {
-    const rename = { label: 'Rename', run: () => setRenaming(item) };
+  function actionsFor(item: ItemRef): RowAction[] {
+    const rename = { label: 'Rename', icon: <Icon name="pencil" />, menuOnly: true, run: () => setRenaming(item) };
     if (item.type === 'note') {
       return [rename, { label: 'Delete note', icon: '×', danger: true, run: () => onDelete(item) }];
     }
@@ -228,7 +231,7 @@ export function Sidebar({
 
   /** A row shows its one quick action as a button; with several, a "…" button opens them all as a menu. */
   function renderActions(item: ItemRef) {
-    const quick = actionsFor(item).filter((action) => action.icon);
+    const quick = actionsFor(item).filter((action) => action.icon && !action.menuOnly);
     if (quick.length > 1) {
       return (
         <span className="row-actions">
