@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { downloadBackup, mergeById, readBackup } from './backup';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
@@ -33,6 +34,28 @@ function App() {
 
   const [pendingDelete, setPendingDelete] = useState<ItemRef | null>(null);
   const cancelDelete = useCallback(() => setPendingDelete(null), []);
+  const [pendingImport, setPendingImport] = useState<{ name: string; notes: Note[]; folders: Folder[] } | null>(null);
+  const cancelImport = useCallback(() => setPendingImport(null), []);
+
+  async function startImport(file: File) {
+    try {
+      setPendingImport({ name: file.name, ...(await readBackup(file)) });
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  }
+
+  function importPrompt({ name, notes: incoming, folders: incomingFolders }: NonNullable<typeof pendingImport>) {
+    const existing = new Set([...notes, ...folders].map((item) => item.id));
+    const replaced = [...incoming, ...incomingFolders].filter((item) => existing.has(item.id)).length;
+    return {
+      message: `Import ${incoming.length} notes and ${incomingFolders.length} folders from "${name}"?`,
+      detail: replaced
+        ? `${replaced === 1 ? '1 item already exists' : `${replaced} items already exist`} here and will be replaced by the imported version. Everything else is kept.`
+        : 'They will be added alongside your current notes.',
+      confirmLabel: 'Import',
+    };
+  }
 
   const activeNote = notes.find((n) => n.id === activeId);
 
@@ -114,7 +137,20 @@ function App() {
         onRename={rename}
         onMove={move}
         onDelete={setPendingDelete}
+        onExport={() => downloadBackup(notes, folders)}
+        onImport={startImport}
       />
+      {pendingImport && (
+        <ConfirmDialog
+          {...importPrompt(pendingImport)}
+          onConfirm={() => {
+            setNotes((prev) => mergeById(prev, pendingImport.notes));
+            setFolders((prev) => mergeById(prev, pendingImport.folders));
+            setPendingImport(null);
+          }}
+          onCancel={cancelImport}
+        />
+      )}
       {pendingDelete && (
         <ConfirmDialog
           {...deletePrompt(pendingDelete)}

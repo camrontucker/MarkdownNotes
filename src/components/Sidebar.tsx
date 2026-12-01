@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { childrenOf, flattenTree, pathTo, refOf, wouldCreateCycle } from '../folderTree';
 import { initialOf, titleOf } from '../noteText';
 import type { Folder, ItemRef, Note } from '../types';
@@ -33,6 +33,8 @@ interface SidebarProps {
   onRename: (item: ItemRef, name: string) => void;
   onMove: (item: ItemRef, target: Target, index?: number) => void;
   onDelete: (item: ItemRef) => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
 }
 
 const indent = (depth: number) => ({ paddingLeft: 12 + depth * 18 });
@@ -59,7 +61,11 @@ export function Sidebar({
   onRename,
   onMove,
   onDelete,
+  onExport,
+  onImport,
 }: SidebarProps) {
+  const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const [renaming, setRenaming] = useState<ItemRef | null>(null);
   const [menu, setMenu] = useState<{ item: ItemRef; x: number; y: number } | null>(null);
@@ -377,6 +383,28 @@ export function Sidebar({
           <button className="square-btn" title="New folder" onClick={() => createFolderIn(null)}>
             <Icon name="folder" />
           </button>
+          <button
+            className={`square-btn ${notesMenu ? 'open' : ''}`}
+            title="More"
+            onClick={(e) => {
+              if (notesMenu) return setNotesMenu(null);
+              const rect = e.currentTarget.getBoundingClientRect();
+              setNotesMenu({ x: rect.left, y: rect.bottom + 4 });
+            }}
+          >
+            …
+          </button>
+          <input
+            ref={importInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) onImport(file);
+            }}
+          />
           <button className="square-btn" title="Collapse sidebar" onClick={onToggleCollapsed}>
             «
           </button>
@@ -387,6 +415,17 @@ export function Sidebar({
       </div>
       {status && <div className={`drag-status ${status.tone}`}>{status.message}</div>}
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={actionsFor(menu.item)} onClose={closeMenu} />}
+      {notesMenu && (
+        <ContextMenu
+          x={notesMenu.x}
+          y={notesMenu.y}
+          onClose={() => setNotesMenu(null)}
+          actions={[
+            { label: 'Export all notes', icon: <Icon name="download" />, run: onExport },
+            { label: 'Import notes…', icon: <Icon name="upload" />, run: () => importInput.current?.click() },
+          ]}
+        />
+      )}
     </div>
   );
 }

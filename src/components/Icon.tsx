@@ -30,6 +30,8 @@ const PATHS = {
   type: 'M4 7V4h16v3 M9 20h6 M12 4v16',
   underline: 'M6 4v6a6 6 0 0 0 12 0V4 M4 20h16',
   x: 'M18 6L6 18 M6 6l12 12',
+  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',
+  upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12',
   undo:'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
 };
 
