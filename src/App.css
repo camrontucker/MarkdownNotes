@@ -901,3 +901,31 @@ body.resizing {
 .drop-after {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+
+/* Submenus open to the right of their entry */
+.menu-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.context-menu .submenu {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: -4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  padding: 4px;
+}
+
+.context-menu button.open {
+  background: var(--bg-hover);
+}
+
+.submenu-arrow {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--text-muted);
+}

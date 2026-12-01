@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import * as md from '../markdownCommands';
 import { COLORS, PANEL_KINDS } from '../markdownRender';
-import { ContextMenu } from './ContextMenu';
+import { ContextMenu, type MenuAction } from './ContextMenu';
 import { Icon, type IconName } from './Icon';
 import { Popover } from './Popover';
 import { TableSizePicker } from './TableSizePicker';
@@ -9,7 +9,17 @@ import { TableSizePicker } from './TableSizePicker';
 interface MenuItem {
   label: string;
   icon?: ReactNode;
-  run: md.Command;
+  run?: md.Command;
+  submenu?: MenuItem[];
+}
+
+/** Binds menu items to the editor, including any submenus. */
+function toActions(items: MenuItem[], onRun: (command: md.Command) => void): MenuAction[] {
+  return items.map(({ run, submenu, ...item }) => ({
+    ...item,
+    run: run && (() => onRun(run)),
+    submenu: submenu && toActions(submenu, onRun),
+  }));
 }
 
 type Tool =
@@ -39,6 +49,7 @@ const TOOL_GROUPS: Tool[][] = [
     },
   ],
   [
+    { title: 'Task', icon: 'square-check', run: md.taskList },
     { title: 'Bullet list', icon: 'list', run: md.bulletList },
     { title: 'Numbered list', icon: 'list-ordered', run: md.numberedList },
     {
@@ -48,38 +59,37 @@ const TOOL_GROUPS: Tool[][] = [
     },
   ],
   [
-    { title: 'Task', icon: 'square-check', run: md.taskList },
-    { title: 'Image', icon: 'image', run: md.image },
-    { title: 'Mention', icon: 'at-sign', run: md.mention },
     { title: 'Emoji', icon: 'smile', layout: 'grid', items: EMOJIS.map((e) => ({ label: e, run: md.emoji(e) })) },
-    { title: 'Columns', icon: 'columns', run: md.columns },
-    {
-      title: 'Panel',
-      icon: 'info',
-      items: PANEL_KINDS.map((kind) => ({ label: `${capitalize(kind)} panel`, icon: swatch(kind), run: md.panel(kind) })),
-    },
-    { title: 'Expand', icon: 'expand', run: md.expand },
     {
       title: 'Table',
       icon: 'table',
       popover: (pick) => <TableSizePicker onPick={(rows, columns) => pick(md.table(rows, columns))} />,
     },
     {
-      title: 'Status',
-      icon: 'tag',
-      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.status(c) })),
-    },
-    {
       title: 'Insert',
       icon: 'plus',
       items: [
-        { label: 'Divider', run: md.divider },
+        { label: 'Link', icon: <Icon name="link" />, run: md.link },
+        { label: 'Image', icon: <Icon name="image" />, run: md.image },
+        { label: 'Mention', icon: <Icon name="at-sign" />, run: md.mention },
+        {
+          label: 'Status',
+          icon: <Icon name="tag" />,
+          submenu: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.status(c) })),
+        },
+        {
+          label: 'Panel',
+          icon: <Icon name="info" />,
+          submenu: PANEL_KINDS.map((kind) => ({ label: `${capitalize(kind)} panel`, icon: swatch(kind), run: md.panel(kind) })),
+        },
+        { label: 'Expand', icon: <Icon name="expand" />, run: md.expand },
+        { label: 'Columns', icon: <Icon name="columns" />, run: md.columns },
         { label: 'Code block', icon: <Icon name="code" />, run: md.codeBlock },
+        { label: 'Divider', run: md.divider },
         { label: 'Date', run: md.date },
       ],
     },
   ],
-  [{ title: 'Link', icon: 'link', run: md.link }],
   [
     { title: 'Undo', icon: 'undo', run: md.undo },
     { title: 'Redo', icon: 'redo', run: md.redo },
@@ -155,7 +165,7 @@ export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
           x={open.x}
           y={open.y}
           layout={openTool.layout}
-          actions={openTool.items.map((item) => ({ ...item, run: () => onRun(item.run) }))}
+          actions={toActions(openTool.items, onRun)}
           onClose={close}
         />
       )}

@@ -260,7 +260,7 @@ export function Sidebar({
               title={action.label}
               onClick={(e) => {
                 e.stopPropagation();
-                action.run();
+                action.run?.();
               }}
             >
               {action.icon}

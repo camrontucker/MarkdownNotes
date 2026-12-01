@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Popover } from './Popover';
 
 export interface MenuAction {
   label: string;
   icon?: ReactNode;
   danger?: boolean;
-  run: () => void;
+  /** Either an action to run, or a submenu that opens to the side on hover. */
+  run?: () => void;
+  submenu?: MenuAction[];
 }
 
 interface ContextMenuProps {
@@ -17,22 +19,35 @@ interface ContextMenuProps {
   onClose: () => void;
 }
 
+function MenuItems({ actions, layout, onClose }: { actions: MenuAction[]; layout: 'list' | 'grid'; onClose: () => void }) {
+  const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
+  return actions.map((action) => (
+    <div key={action.label} className="menu-entry" onMouseEnter={() => setOpenSubmenu(action.submenu ? action.label : null)}>
+      <button
+        className={`${action.danger ? 'danger' : ''} ${openSubmenu === action.label ? 'open' : ''}`}
+        onClick={() => {
+          if (action.submenu) return setOpenSubmenu(action.label);
+          action.run?.();
+          onClose();
+        }}
+      >
+        {layout === 'list' && <span className="menu-icon">{action.icon}</span>}
+        {action.label}
+        {action.submenu && <span className="submenu-arrow">›</span>}
+      </button>
+      {action.submenu && openSubmenu === action.label && (
+        <div className="context-menu list submenu">
+          <MenuItems actions={action.submenu} layout="list" onClose={onClose} />
+        </div>
+      )}
+    </div>
+  ));
+}
+
 export function ContextMenu({ x, y, actions, layout = 'list', onClose }: ContextMenuProps) {
   return (
     <Popover x={x} y={y} className={`context-menu ${layout}`} onClose={onClose}>
-      {actions.map((action) => (
-        <button
-          key={action.label}
-          className={action.danger ? 'danger' : undefined}
-          onClick={() => {
-            action.run();
-            onClose();
-          }}
-        >
-          {layout === 'list' && <span className="menu-icon">{action.icon}</span>}
-          {action.label}
-        </button>
-      ))}
+      <MenuItems actions={actions} layout={layout} onClose={onClose} />
     </Popover>
   );
 }
