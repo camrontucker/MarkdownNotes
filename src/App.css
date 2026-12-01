@@ -71,7 +71,8 @@
   line-height: 1;
 }
 
-.icon-btn:hover {
+.icon-btn:hover,
+.icon-btn.open {
   background: var(--bg-active);
   color: var(--text);
 }

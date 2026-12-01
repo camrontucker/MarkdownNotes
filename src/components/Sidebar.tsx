@@ -226,12 +226,31 @@ export function Sidebar({
     );
   }
 
+  /** A row shows its one quick action as a button; with several, a "…" button opens them all as a menu. */
   function renderActions(item: ItemRef) {
+    const quick = actionsFor(item).filter((action) => action.icon);
+    if (quick.length > 1) {
+      return (
+        <span className="row-actions">
+          <button
+            className={`icon-btn ${menu?.item.id === item.id ? 'open' : ''}`}
+            title="More actions"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (menu?.item.id === item.id) return setMenu(null);
+              const rect = e.currentTarget.getBoundingClientRect();
+              setMenu({ item, x: rect.left, y: rect.bottom + 4 });
+            }}
+          >
+            …
+          </button>
+        </span>
+      );
+    }
     return (
       <span className="row-actions">
-        {actionsFor(item)
-          .filter((action) => action.icon)
-          .map((action) => (
+        {quick.map((action) => (
             <button
               key={action.label}
               className={`icon-btn ${action.danger ? 'danger' : ''}`}
