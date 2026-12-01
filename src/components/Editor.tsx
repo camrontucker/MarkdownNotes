@@ -7,6 +7,7 @@ import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
+import { handleEnter } from '../previewKeys';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
 import { useStoredBoolean, useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
@@ -167,6 +168,13 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
                 onBlur={() => previewRef.current && (previewRef.current.innerHTML = html)}
                 onInput={syncFromPreview}
                 onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    if (handleEnter(e.currentTarget)) {
+                      e.preventDefault();
+                      syncFromPreview();
+                    }
+                    return;
+                  }
                   const command = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && SHORTCUTS[e.key.toLowerCase()];
                   if (!command) return;
                   e.preventDefault();
