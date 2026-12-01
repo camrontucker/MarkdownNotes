@@ -90,7 +90,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
       setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
     });
     const shortcuts = Prec.high(keymap.of(Object.entries(SHORTCUTS).map(([key, run]) => ({ key: `Mod-${key}`, run: (view: EditorView) => (run(view), true) }))));
-    return [markdown(), editorTheme, extendedHighlighting, cursorTracker, shortcuts];
+    return [markdown(), editorTheme, EditorView.lineWrapping, extendedHighlighting, cursorTracker, shortcuts];
   }, []);
 
   function run(command: Command) {
