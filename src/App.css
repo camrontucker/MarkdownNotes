@@ -15,16 +15,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
+}
+
+.square-btn .icon,
+.icon-btn .icon {
+  flex-shrink: 0;
 }
 
 .square-btn .icon {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
 }
 
 .icon-btn .icon {
-  width: 12px;
-  height: 12px;
+  width: 15px;
+  height: 15px;
 }
 
 .square-btn,
@@ -60,14 +66,14 @@
 }
 
 .icon-btn {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border: none;
   background: transparent;
   color: var(--text-muted);
   border-radius: 4px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1;
 }
 
@@ -239,8 +245,8 @@ body.resizing {
 }
 
 .folder-icon .icon {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .row-actions {
@@ -537,8 +543,8 @@ body.resizing {
 }
 
 .tool-btn .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .tool-btn .chevron {
@@ -1244,6 +1250,5 @@ body.resizing {
 .search-result-path { font-size: 11px; color: var(--text-muted); }
 .search-result-snippet { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-result-snippet mark { background: rgb(250 204 21 / 45%); color: var(--text); border-radius: 2px; }
-.empty-state { display: flex; align-items: center; gap: 8px; }
-.empty-actions { display: inline-flex; gap: 2px; }
-.empty-actions .icon-btn svg { width: 14px; height: 14px; }
+.empty-state { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+.empty-actions { display: inline-flex; gap: 2px; margin-left: auto; }
