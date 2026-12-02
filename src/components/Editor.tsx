@@ -84,6 +84,10 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
     }
   }, [html, previewVisible]);
 
+  const latestContent = useRef(content);
+  useEffect(() => {
+    latestContent.current = content;
+  });
   // Jump to a search match: select it in the editor and scroll it into view.
   useEffect(() => {
     if (!reveal) return;
@@ -106,10 +110,6 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
     timer = setTimeout(select, 0);
     return () => clearTimeout(timer);
   }, [reveal]);
-  const latestContent = useRef(content);
-  useEffect(() => {
-    latestContent.current = content;
-  });
 
   const extensions = useMemo(() => {
     const cursorTracker = EditorView.updateListener.of((update) => {
