@@ -362,7 +362,16 @@ export function Sidebar({
     if (children.length === 0) {
       return (
         <div className="empty-state" style={indent(depth)}>
-          {parentId ? 'Empty' : 'No notes yet'}
+          <span>{parentId ? 'Empty' : 'No notes yet'}</span>
+          {/* Quick adds, right where the new item will appear. */}
+          <span className="empty-actions">
+            <button className="icon-btn" title="New note here" onClick={() => createNoteIn(parentId)}>
+              <Icon name="file-plus" />
+            </button>
+            <button className="icon-btn" title="New folder here" onClick={() => createFolderIn(parentId)}>
+              <Icon name="folder-plus" />
+            </button>
+          </span>
         </div>
       );
     }

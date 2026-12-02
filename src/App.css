@@ -1244,3 +1244,6 @@ body.resizing {
 .search-result-path { font-size: 11px; color: var(--text-muted); }
 .search-result-snippet { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-result-snippet mark { background: rgb(250 204 21 / 45%); color: var(--text); border-radius: 2px; }
+.empty-state { display: flex; align-items: center; gap: 8px; }
+.empty-actions { display: inline-flex; gap: 2px; }
+.empty-actions .icon-btn svg { width: 14px; height: 14px; }
