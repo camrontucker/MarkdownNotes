@@ -6,10 +6,12 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Extra options shown above the buttons, e.g. a checkbox. */
+  children?: React.ReactNode;
 }
 
 /** Modal yes/no prompt; Escape or a backdrop click cancels, Enter confirms. */
-export function ConfirmDialog({ message, detail, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ message, detail, confirmLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export function ConfirmDialog({ message, detail, confirmLabel, onConfirm, onCanc
       <div className="dialog" role="alertdialog" aria-label={message} onMouseDown={(e) => e.stopPropagation()}>
         <p className="dialog-message">{message}</p>
         {detail && <p className="dialog-detail">{detail}</p>}
+        {children}
         <div className="dialog-actions">
           <button onClick={onCancel}>Cancel</button>
           <button ref={confirmRef} className="danger" onClick={onConfirm}>

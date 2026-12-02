@@ -46,7 +46,12 @@ function App() {
   const settings = useSettings();
 
   const [pendingDelete, setPendingDelete] = useState<ItemRef | null>(null);
-  const cancelDelete = useCallback(() => setPendingDelete(null), []);
+  /** The "Also delete everything inside it" choice; off each time the prompt opens. */
+  const [deleteContents, setDeleteContents] = useState(false);
+  const cancelDelete = useCallback(() => {
+    setPendingDelete(null);
+    setDeleteContents(false);
+  }, []);
   const [pendingImport, setPendingImport] = useState<{ name: string; notes: Note[]; folders: Folder[] } | null>(null);
   const cancelImport = useCallback(() => setPendingImport(null), []);
 
@@ -75,14 +80,39 @@ function App() {
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
       const content = notes.find((n) => n.id === item.id)?.content ?? '';
-      return { message: `Delete "${titleOf(content)}"?`, detail: 'It moves to Recently deleted (in the … menu), where you can restore it.', confirmLabel: 'Delete note' };
+      return { message: `Delete "${titleOf(content)}"?`, detail: 'It moves to Recently deleted (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
     }
     const name = folders.find((f) => f.id === item.id)?.name ?? '';
+    const { folderIds, noteIds } = contentsOf(item.id);
+    const hasContents = folderIds.size > 1 || noteIds.size > 0;
     return {
       message: `Delete folder "${name}"?`,
-      detail: 'Its notes and folders will move up a level; they are not deleted.',
+      detail: !hasContents
+        ? 'The folder is empty.'
+        : deleteContents
+          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. Notes move to Recently deleted, where you can restore them.`
+          : 'Its notes and folders will move up a level; they are not deleted.',
       confirmLabel: 'Delete folder',
+      hasContents,
     };
+  }
+
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  /** The folder itself, every folder below it, and every note in any of them. */
+  function contentsOf(folderId: string) {
+    const folderIds = new Set([folderId]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const f of folders) {
+        if (f.parentId && folderIds.has(f.parentId) && !folderIds.has(f.id)) {
+          folderIds.add(f.id);
+          grew = true;
+        }
+      }
+    }
+    const noteIds = new Set(notes.filter((n) => n.folderId && folderIds.has(n.folderId)).map((n) => n.id));
+    return { folderIds, noteIds };
   }
 
   function editNote(id: string, content: string) {
@@ -120,11 +150,19 @@ function App() {
     setFolders((prev) => reorder(prev, 'parentId'));
   }
 
-  function remove(item: ItemRef) {
+  function remove(item: ItemRef, withContents = false) {
     if (item.type === 'note') {
       const remaining = notes.filter((n) => n.id !== item.id);
       setNotes(remaining);
       if (item.id === activeId) setActiveId(remaining[0]?.id ?? null);
+      return;
+    }
+    if (withContents) {
+      const { folderIds, noteIds } = contentsOf(item.id);
+      const remaining = notes.filter((n) => !noteIds.has(n.id));
+      setNotes(remaining);
+      setFolders((prev) => prev.filter((f) => !folderIds.has(f.id)));
+      if (activeId && noteIds.has(activeId)) setActiveId(remaining[0]?.id ?? null);
       return;
     }
     // Children of a deleted folder move up to its parent rather than being deleted.
@@ -134,6 +172,8 @@ function App() {
     );
     setNotes((prev) => prev.map((n) => (n.folderId === item.id ? { ...n, folderId: parentId } : n)));
   }
+
+  const prompt = pendingDelete && deletePrompt(pendingDelete);
 
   return (
     <div className="app">
@@ -182,15 +222,25 @@ function App() {
           onCancel={cancelImport}
         />
       )}
-      {pendingDelete && (
+      {pendingDelete && prompt && (
         <ConfirmDialog
-          {...deletePrompt(pendingDelete)}
+          message={prompt.message}
+          detail={prompt.detail}
+          confirmLabel={prompt.confirmLabel}
           onConfirm={() => {
-            remove(pendingDelete);
+            remove(pendingDelete, prompt.hasContents && deleteContents);
             setPendingDelete(null);
+            setDeleteContents(false);
           }}
           onCancel={cancelDelete}
-        />
+        >
+          {prompt.hasContents && (
+            <label className="dialog-option">
+              <input type="checkbox" checked={deleteContents} onChange={(e) => setDeleteContents(e.target.checked)} />
+              Also delete everything inside it
+            </label>
+          )}
+        </ConfirmDialog>
       )}
       {!collapsed && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
       {activeNote ? (
