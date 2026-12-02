@@ -1,31 +1,51 @@
-import { describeSync, type FolderSync } from '../useFolderSync';
+import { CLOUD_PROVIDERS } from '../sync/cloudProviders';
+import { cloudAvailable } from '../sync/oauth';
+import { describeSync, type Sync } from '../useSync';
 
-/** Settings section for saving notes to a folder that a cloud drive (OneDrive, Google Drive, …) syncs. */
-export function StorageSettings({ sync }: { sync: FolderSync }) {
-  const { status } = sync;
-  const connected = status.state !== 'off' && status.state !== 'unsupported';
+/** Settings section for keeping notes in the user's own storage as well as the browser. */
+export function StorageSettings({ sync }: { sync: Sync }) {
+  const { status, kind } = sync;
+  const connected = kind !== null;
+  const cloudOk = cloudAvailable();
 
   return (
     <section className="settings-section">
       <h3>Storage</h3>
       <p className="settings-text">
-        Notes are always saved in this browser. To also keep them in your cloud storage, choose a folder inside your
-        OneDrive, Google Drive, Dropbox or iCloud Drive folder; the app keeps <code>{sync.fileName}</code> there up to
-        date and your drive's app uploads it. Choose the same folder on your other computers to share notes between them.
+        Notes are always saved in this browser. To keep them in your own storage too, and share them between devices,
+        connect one of these. The app keeps a single <code>{sync.fileName}</code> file there up to date.
       </p>
       <p className={`settings-status ${status.state}`}>{describeSync(status)}</p>
-      {status.state !== 'unsupported' && (
+
+      {connected ? (
         <div className="settings-buttons">
           {status.state === 'needs-permission' && (
-            <button className="primary" onClick={() => void sync.grantAccess()}>
-              Resume syncing
+            <button className="primary" onClick={() => void sync.resume()}>
+              {kind === 'folder' ? 'Resume syncing' : 'Sign in again'}
             </button>
           )}
-          <button className={connected ? '' : 'primary'} onClick={() => void sync.chooseFolder()}>
-            {connected ? 'Change folder…' : 'Choose folder…'}
+          {status.state !== 'needs-permission' && <button onClick={() => void sync.syncNow()}>Sync now</button>}
+          <button onClick={() => void sync.disconnect()}>Disconnect</button>
+        </div>
+      ) : (
+        <div className="storage-options">
+          {CLOUD_PROVIDERS.map((provider) => {
+            const disabled = !cloudOk || !provider.configured();
+            return (
+              <button key={provider.id} className="storage-option" disabled={disabled} onClick={() => void sync.connect(provider.id)}>
+                <strong>Sign in to {provider.name}</strong>
+                <span>{disabled ? (!cloudOk ? 'Needs the app opened from its web address' : 'Not set up yet') : `Saves to ${provider.location}`}</span>
+              </button>
+            );
+          })}
+          <button className="storage-option" disabled={!sync.folderSupported} onClick={() => void sync.connect('folder')}>
+            <strong>Choose a folder on this computer…</strong>
+            <span>
+              {sync.folderSupported
+                ? 'E.g. inside your iCloud Drive, OneDrive or Dropbox folder; its app uploads the file'
+                : 'Needs Chrome or Edge on a computer'}
+            </span>
           </button>
-          {connected && status.state !== 'needs-permission' && <button onClick={() => void sync.syncNow()}>Sync now</button>}
-          {connected && <button onClick={() => void sync.disconnect()}>Stop syncing</button>}
         </div>
       )}
     </section>

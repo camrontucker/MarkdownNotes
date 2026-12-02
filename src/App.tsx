@@ -9,7 +9,7 @@ import { SyncStatusBar } from './components/SyncStatus';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
 import { useStoredNumber } from './storage';
-import { useFolderSync } from './useFolderSync';
+import { useSync } from './useSync';
 import { useNotesStore } from './useNotesStore';
 import type { Folder, ItemRef, Note } from './types';
 import { useSettings } from './useSettings';
@@ -30,7 +30,7 @@ function patchById<T extends { id: string }>(list: T[], id: string, patch: Parti
 function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
-  const sync = useFolderSync(store);
+  const sync = useSync(store);
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);

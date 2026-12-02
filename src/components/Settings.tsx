@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fontByName, installedFonts, type FontKind } from '../previewFonts';
-import type { FolderSync } from '../useFolderSync';
+import type { Sync } from '../useSync';
 import type { Settings } from '../useSettings';
 import { StorageSettings } from './StorageSettings';
 import { Icon } from './Icon';
@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 const KINDS: FontKind[] = ['Sans-serif', 'Monospace', 'Serif'];
 
 /** Opens the settings panel: theme, preview typography, and future preferences. */
-export function SettingsButton({ settings, sync, className = '' }: { settings: Settings; sync: FolderSync; className?: string }) {
+export function SettingsButton({ settings, sync, className = '' }: { settings: Settings; sync: Sync; className?: string }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
@@ -21,7 +21,7 @@ export function SettingsButton({ settings, sync, className = '' }: { settings: S
   );
 }
 
-function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: FolderSync; onClose: () => void }) {
+function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: Sync; onClose: () => void }) {
   const { theme, toggleTheme, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
   useEffect(() => {

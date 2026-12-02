@@ -1,13 +1,13 @@
-import { describeSync, type FolderSync } from '../useFolderSync';
+import { describeSync, type Sync } from '../useSync';
 
 /** A one-line status at the bottom of the sidebar; shown only once a folder is set up. */
-export function SyncStatusBar({ sync }: { sync: FolderSync }) {
+export function SyncStatusBar({ sync }: { sync: Sync }) {
   const { status } = sync;
-  if (status.state === 'off' || status.state === 'unsupported') return null;
+  if (status.state === 'off') return null;
   if (status.state === 'needs-permission') {
     return (
-      <button className="sync-status warn" onClick={() => void sync.grantAccess()}>
-        <span className="sync-dot" /> Resume syncing to "{status.folder}"
+      <button className="sync-status warn" onClick={() => void sync.resume()}>
+        <span className="sync-dot" /> Resume syncing to {status.place}
       </button>
     );
   }
