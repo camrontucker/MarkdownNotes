@@ -6,6 +6,8 @@ export interface Note {
   updatedAt: number;
   /** Position among its siblings; unset items follow ordered ones (see childrenOf). */
   order?: number;
+  /** Last change of any kind (content, name, position); newest wins when syncing. */
+  changedAt?: number;
 }
 
 export interface Folder {
@@ -14,6 +16,10 @@ export interface Folder {
   parentId: string | null;
   createdAt: number;
   order?: number;
+  changedAt?: number;
 }
+
+/** When each deleted note or folder id was deleted, so deletions sync too. */
+export type Tombstones = Record<string, number>;
 
 export type ItemRef = { type: 'note' | 'folder'; id: string };

@@ -5,9 +5,12 @@ import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
 import { SettingsButton } from './components/Settings';
+import { SyncStatusBar } from './components/SyncStatus';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
-import { useStoredList, useStoredNumber } from './storage';
+import { useStoredNumber } from './storage';
+import { useFolderSync } from './useFolderSync';
+import { useNotesStore } from './useNotesStore';
 import type { Folder, ItemRef, Note } from './types';
 import { useSettings } from './useSettings';
 import './App.css';
@@ -25,8 +28,9 @@ function patchById<T extends { id: string }>(list: T[], id: string, patch: Parti
 }
 
 function App() {
-  const [notes, setNotes] = useStoredList<Note>('mdnotes.notes.v1', { folderId: null }, () => [newNote(null)]);
-  const [folders, setFolders] = useStoredList<Folder>('mdnotes.folders.v1', { parentId: null });
+  const store = useNotesStore(() => [newNote(null)]);
+  const { notes, folders, setNotes, setFolders } = store;
+  const sync = useFolderSync(store);
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);
@@ -139,6 +143,7 @@ function App() {
         onDelete={setPendingDelete}
         onExport={() => downloadBackup(notes, folders)}
         onImport={startImport}
+        footer={<SyncStatusBar sync={sync} />}
       />
       {pendingImport && (
         <ConfirmDialog
@@ -167,11 +172,11 @@ function App() {
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
           theme={settings.theme}
-          settingsButton={<SettingsButton settings={settings} />}
+          settingsButton={<SettingsButton settings={settings} sync={sync} />}
         />
       ) : (
         <div className="editor-area empty-editor">
-          <SettingsButton settings={settings} className="empty-theme-toggle" />
+          <SettingsButton settings={settings} sync={sync} className="empty-theme-toggle" />
           <p>Select or create a note to get started.</p>
         </div>
       )}

@@ -35,6 +35,7 @@ interface SidebarProps {
   onDelete: (item: ItemRef) => void;
   onExport: () => void;
   onImport: (file: File) => void;
+  footer?: ReactNode;
 }
 
 const indent = (depth: number) => ({ paddingLeft: 12 + depth * 18 });
@@ -63,6 +64,7 @@ export function Sidebar({
   onDelete,
   onExport,
   onImport,
+  footer,
 }: SidebarProps) {
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -414,6 +416,7 @@ export function Sidebar({
         {renderChildren(null, 0)}
       </div>
       {status && <div className={`drag-status ${status.tone}`}>{status.message}</div>}
+      {footer}
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={actionsFor(menu.item)} onClose={closeMenu} />}
       {notesMenu && (
         <ContextMenu

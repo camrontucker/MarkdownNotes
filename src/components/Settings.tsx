@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fontByName, installedFonts, type FontKind } from '../previewFonts';
+import type { FolderSync } from '../useFolderSync';
 import type { Settings } from '../useSettings';
+import { StorageSettings } from './StorageSettings';
 import { Icon } from './Icon';
 
 const KINDS: FontKind[] = ['Sans-serif', 'Monospace', 'Serif'];
 
 /** Opens the settings panel: theme, preview typography, and future preferences. */
-export function SettingsButton({ settings, className = '' }: { settings: Settings; className?: string }) {
+export function SettingsButton({ settings, sync, className = '' }: { settings: Settings; sync: FolderSync; className?: string }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
@@ -14,12 +16,12 @@ export function SettingsButton({ settings, className = '' }: { settings: Setting
       <button className={`square-btn ${open ? 'open' : ''} ${className}`} title="Settings" onClick={() => setOpen((o) => !o)}>
         <Icon name="settings" />
       </button>
-      {open && <SettingsPanel settings={settings} onClose={close} />}
+      {open && <SettingsPanel settings={settings} sync={sync} onClose={close} />}
     </>
   );
 }
 
-function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () => void }) {
+function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: FolderSync; onClose: () => void }) {
   const { theme, toggleTheme, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
   useEffect(() => {
@@ -56,6 +58,8 @@ function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () 
             </div>
           </div>
         </section>
+
+        <StorageSettings sync={sync} />
 
         <section className="settings-section">
           <h3>Preview text</h3>
