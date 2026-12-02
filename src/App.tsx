@@ -9,12 +9,12 @@ import { TrashPanel } from './components/TrashPanel';
 import { SyncStatusBar } from './components/SyncStatus';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
-import { useStoredNumber } from './storage';
+import { useStoredList, useStoredNumber } from './storage';
 import { useSync } from './useSync';
 import { useNotesStore } from './useNotesStore';
 import { useVersionCapture } from './history/useVersionCapture';
 import { HistoryButton } from './components/HistoryPanel';
-import type { Folder, ItemRef, Note } from './types';
+import type { BinnedFolder, Folder, ItemRef, Note } from './types';
 import { useSettings } from './useSettings';
 import './App.css';
 
@@ -34,6 +34,8 @@ function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
   const [trashOpen, setTrashOpen] = useState(false);
+  /** Deleted folders, so they can be restored from the recycle bin (deleted notes live in version history). */
+  const [binFolders, setBinFolders] = useStoredList<BinnedFolder>('mdnotes.binFolders.v1', {});
   /** Text to select in the editor after opening a search result; 
  makes each request new. */
   const [reveal, setReveal] = useState<{ text: string; n: number } | null>(null);
@@ -80,7 +82,7 @@ function App() {
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
       const content = notes.find((n) => n.id === item.id)?.content ?? '';
-      return { message: `Delete "${titleOf(content)}"?`, detail: 'It moves to Recently deleted (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
+      return { message: `Delete "${titleOf(content)}"?`, detail: 'It moves to the Recycle bin (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
     }
     const name = folders.find((f) => f.id === item.id)?.name ?? '';
     const { folderIds, noteIds } = contentsOf(item.id);
@@ -88,10 +90,10 @@ function App() {
     return {
       message: `Delete folder "${name}"?`,
       detail: !hasContents
-        ? 'The folder is empty.'
+        ? 'The folder is empty. It goes to the Recycle bin.'
         : deleteContents
-          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. Notes move to Recently deleted, where you can restore them.`
-          : 'Its notes and folders will move up a level; they are not deleted.',
+          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. You can restore it all from the Recycle bin.`
+          : 'Its notes and folders will move up a level; they are not deleted. The folder goes to the Recycle bin.',
       confirmLabel: 'Delete folder',
       hasContents,
     };
@@ -157,8 +159,12 @@ function App() {
       if (item.id === activeId) setActiveId(remaining[0]?.id ?? null);
       return;
     }
+    const folder = folders.find((f) => f.id === item.id);
+    if (!folder) return;
     if (withContents) {
       const { folderIds, noteIds } = contentsOf(item.id);
+      const below = folders.filter((f) => folderIds.has(f.id) && f.id !== item.id);
+      setBinFolders((prev) => [...prev, { folders: [folder, ...below], noteIds: [...noteIds], deletedAt: Date.now() }]);
       const remaining = notes.filter((n) => !noteIds.has(n.id));
       setNotes(remaining);
       setFolders((prev) => prev.filter((f) => !folderIds.has(f.id)));
@@ -166,7 +172,8 @@ function App() {
       return;
     }
     // Children of a deleted folder move up to its parent rather than being deleted.
-    const parentId = folders.find((f) => f.id === item.id)?.parentId ?? null;
+    setBinFolders((prev) => [...prev, { folders: [folder], noteIds: [], deletedAt: Date.now() }]);
+    const parentId = folder.parentId;
     setFolders((prev) =>
       prev.filter((f) => f.id !== item.id).map((f) => (f.parentId === item.id ? { ...f, parentId } : f))
     );
@@ -202,7 +209,28 @@ function App() {
         <TrashPanel
           deleted={store.deleted}
           notes={notes}
+          binFolders={binFolders}
           onClose={closeTrash}
+          onRestoreFolder={(entry, restoredNotes) => {
+            const [top, ...below] = entry.folders;
+            const parentId = top.parentId && folders.some((f) => f.id === top.parentId) ? top.parentId : null;
+            const present = new Set(folders.map((f) => f.id));
+            const back = [{ ...top, parentId, order: firstOrder() }, ...below].filter((f) => !present.has(f.id));
+            setFolders((prev) => [...prev, ...back]);
+            const restoredIds = new Set(back.map((f) => f.id).concat([...present]));
+            setNotes((prev) => [
+              ...restoredNotes.map((n) => ({
+                ...n,
+                folderId: n.folderId && restoredIds.has(n.folderId) ? n.folderId : null,
+                updatedAt: Date.now(),
+                order: firstOrder(),
+              })),
+              ...prev,
+            ]);
+            setBinFolders((prev) => prev.filter((b) => b !== entry && b.folders[0].id !== top.id));
+            setTrashOpen(false);
+          }}
+          onForgetFolder={(entry) => setBinFolders((prev) => prev.filter((b) => b.folders[0].id !== entry.folders[0].id))}
           onRestore={(restored) => {
             const folderId = folders.some((f) => f.id === restored.folderId) ? restored.folderId : null;
             setNotes((prev) => [{ ...restored, folderId, updatedAt: Date.now(), order: firstOrder() }, ...prev]);

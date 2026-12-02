@@ -22,4 +22,12 @@ export interface Folder {
 /** When each deleted note or folder id was deleted, so deletions sync too. */
 export type Tombstones = Record<string, number>;
 
+/** A deleted folder in the recycle bin: the folder first, then any subfolders deleted with it. */
+export interface BinnedFolder {
+  folders: Folder[];
+  /** Notes deleted along with it; their content is in version history. */
+  noteIds: string[];
+  deletedAt: number;
+}
+
 export type ItemRef = { type: 'note' | 'folder'; id: string };

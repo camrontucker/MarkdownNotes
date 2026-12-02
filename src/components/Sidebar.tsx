@@ -494,7 +494,7 @@ export function Sidebar({
           actions={[
             { label: 'Export all notes', icon: <Icon name="download" />, run: onExport },
             { label: 'Import notes…', icon: <Icon name="upload" />, run: () => importInput.current?.click() },
-            { label: 'Recently deleted', icon: <Icon name="trash" />, run: onOpenTrash },
+            { label: 'Recycle bin', icon: <Icon name="trash" />, run: onOpenTrash },
           ]}
         />
       )}
