@@ -116,7 +116,7 @@ function HistoryPanel({ noteId, content, onRestore, onClose }: HistoryProps & { 
                 <div className="history-detail-bar">
                   <div className="segmented small">
                     <button className={view === 'changes' ? 'selected' : ''} onClick={() => setView('changes')}>
-                      Changes since
+                      Change log
                     </button>
                     <button className={view === 'preview' ? 'selected' : ''} onClick={() => setView('preview')}>
                       Preview
