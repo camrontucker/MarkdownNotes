@@ -1,23 +1,22 @@
 import { describeSync, type Sync } from '../useSync';
+import { ProviderIcon } from './ProviderIcon';
 
-/** A one-line status at the bottom of the sidebar; shown only once a folder is set up. */
+/** A one-line status at the bottom of the sidebar; shown only once storage is connected. */
 export function SyncStatusBar({ sync }: { sync: Sync }) {
-  const { status } = sync;
+  const { status, kind } = sync;
   if (status.state === 'off') return null;
-  if (status.state === 'needs-permission') {
-    return (
-      <button className="sync-status warn" onClick={() => void sync.resume()}>
-        <span className="sync-dot" /> Resume syncing to {status.place}
-      </button>
-    );
-  }
+  const tone = status.state === 'needs-permission' ? 'warn' : status.state === 'error' ? 'error' : '';
   return (
     <button
-      className={`sync-status ${status.state === 'error' ? 'error' : ''}`}
-      title={`${describeSync(status)} — click to sync now`}
-      onClick={() => void sync.syncNow()}
+      className={`sync-status ${tone}`}
+      title={status.state === 'needs-permission' ? 'Click to sign in again' : `${describeSync(status)} — click to sync now`}
+      onClick={() => void (status.state === 'needs-permission' ? sync.resume() : sync.syncNow())}
     >
-      <span className="sync-dot" /> {describeSync(status)}
+      <span className="sync-badge">
+        <ProviderIcon kind={kind} size={14} />
+        <span className="sync-dot" />
+      </span>
+      {status.state === 'needs-permission' ? `Resume syncing to ${status.place}` : describeSync(status)}
     </button>
   );
 }
