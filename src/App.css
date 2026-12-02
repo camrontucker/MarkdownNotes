@@ -579,6 +579,16 @@ body.resizing {
   min-height: 0;
 }
 
+/* CodeMirror draws the selection behind the text, where tinted lines (panels, code) would hide it.
+   Draw it above instead, translucent so the text stays readable. */
+.cm-editor .cm-selectionLayer {
+  z-index: 1 !important;
+}
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+  background: rgb(37 99 235 / 28%) !important;
+}
+
 .cm-line.cm-block {
   background: var(--tone-bg);
   box-shadow: inset 3px 0 0 var(--tone);
