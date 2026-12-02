@@ -636,7 +636,8 @@ body.resizing {
 
 .preview-pane {
   flex-shrink: 0;
-  max-width: 75%;
+  /* Leaves the editor its 200px minimum. */
+  max-width: calc(100% - 200px);
   overflow: auto;
   padding: 16px 24px;
   position: relative;

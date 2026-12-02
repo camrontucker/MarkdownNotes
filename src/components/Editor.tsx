@@ -150,7 +150,9 @@ export function Editor({ content, onChange, theme, settingsButton }: EditorProps
         {previewVisible && (
           <>
             {editorVisible && (
-              <ResizeHandle width={previewWidth} min={240} max={1000} direction={-1} onResize={setPreviewWidth} />
+              <ResizeHandle width={previewWidth} min={240}
+                max={() => (previewRef.current?.closest('.editor-panes')?.clientWidth ?? 1200) - 200}
+                direction={-1} onResize={setPreviewWidth} />
             )}
             <div
               className="preview-pane"
