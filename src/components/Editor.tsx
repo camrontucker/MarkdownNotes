@@ -22,6 +22,8 @@ interface EditorProps {
   theme: Theme;
   settingsButton: React.ReactNode;
   historyButton: React.ReactNode;
+  /** Selects and scrolls to this text (case-insensitive), e.g. a search match. */
+  reveal?: { text: string; n: number } | null;
 }
 
 const editorTheme = EditorView.theme({
@@ -39,7 +41,7 @@ const editorTheme = EditorView.theme({
 /** Ctrl/Cmd + key shortcuts, shared by the editor and the preview. */
 const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
-export function Editor({ content, onChange, theme, settingsButton, historyButton }: EditorProps) {
+export function Editor({ content, onChange, theme, settingsButton, historyButton, reveal }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -81,6 +83,33 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
       selectInPreview(preview, view.state.doc.toString(), from, to);
     }
   }, [html, previewVisible]);
+
+  // Jump to a search match: select it in the editor and scroll it into view.
+  useEffect(() => {
+    if (!reveal) return;
+    // When the search opened a different note, wait until the editor has loaded its text.
+    let timer: ReturnType<typeof setTimeout>;
+    let tries = 0;
+    const select = () => {
+      const view = editorRef.current?.view;
+      if (!view) return;
+      const doc = view.state.doc.toString();
+      if (doc !== latestContent.current && tries++ < 30) {
+        timer = setTimeout(select, 16);
+        return;
+      }
+      const at = doc.toLowerCase().indexOf(reveal.text.toLowerCase());
+      if (at < 0) return;
+      view.dispatch({ selection: EditorSelection.range(at, at + reveal.text.length), effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      view.focus();
+    };
+    timer = setTimeout(select, 0);
+    return () => clearTimeout(timer);
+  }, [reveal]);
+  const latestContent = useRef(content);
+  useEffect(() => {
+    latestContent.current = content;
+  });
 
   const extensions = useMemo(() => {
     const cursorTracker = EditorView.updateListener.of((update) => {

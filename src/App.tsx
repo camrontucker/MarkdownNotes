@@ -34,6 +34,9 @@ function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
   const [trashOpen, setTrashOpen] = useState(false);
+  /** Text to select in the editor after opening a search result; 
+ makes each request new. */
+  const [reveal, setReveal] = useState<{ text: string; n: number } | null>(null);
   const closeTrash = useCallback(() => setTrashOpen(false), []);
   const sync = useSync(store);
   useVersionCapture(notes);
@@ -141,7 +144,10 @@ function App() {
         width={sidebarWidth}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
-        onSelect={setActiveId}
+        onSelect={(id, reveal) => {
+          setActiveId(id);
+          if (reveal) setReveal((r) => ({ text: reveal, n: (r?.n ?? 0) + 1 }));
+        }}
         onCreateNote={createNote}
         onCreateFolder={createFolder}
         onRename={rename}
@@ -192,6 +198,7 @@ function App() {
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
           theme={settings.theme}
+          reveal={reveal}
           settingsButton={<SettingsButton settings={settings} sync={sync} />}
           historyButton={
             <HistoryButton noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />

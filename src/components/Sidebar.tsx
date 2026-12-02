@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { searchNotes } from '../noteSearch';
 import { childrenOf, flattenTree, pathTo, refOf, wouldCreateCycle } from '../folderTree';
 import { initialOf, titleOf } from '../noteText';
 import type { Folder, ItemRef, Note } from '../types';
@@ -27,7 +28,8 @@ interface SidebarProps {
   width: number;
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  onSelect: (id: string) => void;
+  /** eveal: text to select in the editor, when opening a search result. */
+  onSelect: (id: string, reveal?: string) => void;
   onCreateNote: (folderId: Target) => void;
   onCreateFolder: (parentId: Target) => string;
   onRename: (item: ItemRef, name: string) => void;
@@ -70,6 +72,22 @@ export function Sidebar({
 }: SidebarProps) {
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const results = useMemo(() => searchNotes(query, notes, folders), [query, notes, folders]);
+
+  // Ctrl/Cmd+Shift+F jumps to search from anywhere.
+  useEffect(() => {
+    const focusSearch = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        searchInput.current?.focus();
+        searchInput.current?.select();
+      }
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const [renaming, setRenaming] = useState<ItemRef | null>(null);
   const [menu, setMenu] = useState<{ item: ItemRef; x: number; y: number } | null>(null);
@@ -414,9 +432,48 @@ export function Sidebar({
           </button>
         </div>
       </div>
-      <div className={`note-list ${dropClass(null)}`} {...dropZone(null)}>
-        {renderChildren(null, 0)}
+      <div className="search-box">
+        <Icon name="search" />
+        <input
+          ref={searchInput}
+          type="search"
+          placeholder="Search notes"
+          title="Search notes (Ctrl+Shift+F)"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setQuery('');
+            if (e.key === 'Enter' && results[0]) onSelect(results[0].note.id, results[0].firstMatch);
+          }}
+        />
       </div>
+      {query.trim() ? (
+        <div className="note-list search-results">
+          <div className="search-count">
+            {results.length === 0 ? 'No matching notes' : `${results.length} note${results.length === 1 ? '' : 's'}`}
+          </div>
+          {results.map((r) => (
+            <button
+              key={r.note.id}
+              className={`search-result ${r.note.id === activeId ? 'active' : ''}`}
+              onClick={() => onSelect(r.note.id, r.firstMatch)}
+            >
+              <span className="search-result-title">
+                {r.title}
+                <span className="search-result-count">{r.matches}</span>
+              </span>
+              {r.path && <span className="search-result-path">{r.path}</span>}
+              <span className="search-result-snippet">
+                {r.snippet.map((part, i) => (part.match ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>))}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className={`note-list ${dropClass(null)}`} {...dropZone(null)}>
+          {renderChildren(null, 0)}
+        </div>
+      )}
       {status && <div className={`drag-status ${status.tone}`}>{status.message}</div>}
       {footer}
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={actionsFor(menu.item)} onClose={closeMenu} />}
