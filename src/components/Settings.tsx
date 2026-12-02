@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { installedFonts, PREVIEW_FONTS, type FontKind } from '../previewFonts';
+import { fontByName, installedFonts, type FontKind } from '../previewFonts';
 import type { Settings } from '../useSettings';
 import { Icon } from './Icon';
 
-const KINDS: (FontKind | 'All')[] = ['All', 'Sans-serif', 'Monospace', 'Serif'];
-const SAMPLE = 'The quick brown fox jumps over the lazy dog — 0123456789 {}[]';
+const KINDS: FontKind[] = ['Sans-serif', 'Monospace', 'Serif'];
 
 /** Opens the settings panel: theme, preview typography, and future preferences. */
 export function SettingsButton({ settings, className = '' }: { settings: Settings; className?: string }) {
@@ -21,11 +20,7 @@ export function SettingsButton({ settings, className = '' }: { settings: Setting
 }
 
 function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () => void }) {
-  const { theme, toggleTheme, fontName, setFontName, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } =
-    settings;
-  const [kind, setKind] = useState<FontKind | 'All'>('All');
-  const fonts = useMemo(() => installedFonts(), []);
-  const shown = fonts.filter((f) => kind === 'All' || f.kind === kind);
+  const { theme, toggleTheme, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
   useEffect(() => {
     const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -54,15 +49,20 @@ function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () 
             <div className="segmented">
               {(['light', 'dark'] as const).map((t) => (
                 <button key={t} className={theme === t ? 'selected' : ''} onClick={() => theme !== t && toggleTheme()}>
-                  {t === 'light' ? '☀ Light' : '☾ Dark'}
+                  <Icon name={t === 'light' ? 'sun' : 'moon'} />
+                  {t === 'light' ? 'Light' : 'Dark'}
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="settings-section settings-fonts">
+        <section className="settings-section">
           <h3>Preview text</h3>
+          <div className="settings-row">
+            <span>Font</span>
+            <FontSelect settings={settings} />
+          </div>
           <label className="settings-row">
             <span>Size</span>
             <input type="range" min={11} max={22} step={0.5} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} />
@@ -80,45 +80,63 @@ function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () 
             />
             <output>{lineHeight.toFixed(2)}</output>
           </label>
-          <div className="settings-row">
-            <span>Font</span>
-            <div className="segmented small">
-              {KINDS.map((k) => (
-                <button key={k} className={kind === k ? 'selected' : ''} onClick={() => setKind(k)}>
-                  {k === 'Sans-serif' ? 'Sans' : k === 'Monospace' ? 'Mono' : k}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="settings-hint">
-            Hover a font to try it on the preview; click to keep it. Showing {fonts.length} of {PREVIEW_FONTS.length} fonts
-            (the rest aren't installed on this computer).
-          </p>
-          <div className="font-list" role="listbox" aria-label="Preview font" onMouseLeave={() => setTrialFont(null)}>
-            {shown.map((f) => (
-              <button
-                key={f.name}
-                role="option"
-                aria-selected={f.name === fontName}
-                className={`font-option ${f.name === fontName ? 'selected' : ''}`}
-                onMouseEnter={() => setTrialFont(f.name)}
-                onClick={() => setFontName(f.name)}
-              >
-                <span className="font-name">
-                  {f.name}
-                  <span className="font-kind">{f.kind}</span>
-                </span>
-                <span className="font-sample" style={{ fontFamily: f.stack, fontSize }}>
-                  {SAMPLE}
-                </span>
-              </button>
-            ))}
-          </div>
           <button className="settings-reset" onClick={reset}>
-            Reset preview text to defaults
+            Reset to defaults
           </button>
         </section>
       </aside>
     </>
+  );
+}
+
+/** A dropdown of installed fonts, each shown in its own face; hovering one tries it on the preview. */
+function FontSelect({ settings }: { settings: Settings }) {
+  const { fontName, setFontName, setTrialFont } = settings;
+  const [open, setOpen] = useState(false);
+  const fonts = useMemo(() => installedFonts(), []);
+  const current = fontByName(fontName);
+
+  function close() {
+    setOpen(false);
+    setTrialFont(null);
+  }
+
+  return (
+    <div className="font-select">
+      <button className={`font-select-btn ${open ? 'open' : ''}`} style={{ fontFamily: current.stack }} onClick={() => (open ? close() : setOpen(true))}>
+        <span>{current.name}</span>
+        <Icon name="chevron-down" />
+      </button>
+      {open && (
+        <>
+          <div className="font-select-backdrop" onMouseDown={close} />
+          <div className="font-select-list" role="listbox" aria-label="Preview font" onMouseLeave={() => setTrialFont(null)}>
+            {KINDS.map((kind) => (
+              <div key={kind}>
+                <div className="font-group">{kind}</div>
+                {fonts
+                  .filter((f) => f.kind === kind)
+                  .map((f) => (
+                    <button
+                      key={f.name}
+                      role="option"
+                      aria-selected={f.name === fontName}
+                      className={f.name === fontName ? 'selected' : ''}
+                      style={{ fontFamily: f.stack }}
+                      onMouseEnter={() => setTrialFont(f.name)}
+                      onClick={() => {
+                        setFontName(f.name);
+                        close();
+                      }}
+                    >
+                      {f.name}
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
