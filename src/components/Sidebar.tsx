@@ -436,8 +436,8 @@ export function Sidebar({
               if (file) onImport(file);
             }}
           />
-          <button className="square-btn" title="Collapse sidebar" onClick={onToggleCollapsed}>
-            «
+          <button className="square-btn" title="Hide sidebar" onClick={onToggleCollapsed}>
+            <Icon name="sidebar" />
           </button>
         </div>
       </div>

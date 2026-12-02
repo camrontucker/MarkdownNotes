@@ -23,8 +23,8 @@ export function CollapsedRail({
 }: CollapsedRailProps) {
   return (
     <div className="sidebar collapsed">
-      <button className="square-btn" onClick={onExpand} title="Expand sidebar">
-        »
+      <button className="square-btn" onClick={onExpand} title="Show sidebar">
+        <Icon name="sidebar" />
       </button>
       <button className="new-note-btn" onClick={onNewNote} title="New note">
         +
