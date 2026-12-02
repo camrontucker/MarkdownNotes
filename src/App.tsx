@@ -5,6 +5,7 @@ import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
 import { SettingsButton } from './components/Settings';
+import { TrashPanel } from './components/TrashPanel';
 import { SyncStatusBar } from './components/SyncStatus';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
@@ -32,6 +33,8 @@ function patchById<T extends { id: string }>(list: T[], id: string, patch: Parti
 function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
+  const [trashOpen, setTrashOpen] = useState(false);
+  const closeTrash = useCallback(() => setTrashOpen(false), []);
   const sync = useSync(store);
   useVersionCapture(notes);
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
@@ -69,7 +72,7 @@ function App() {
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
       const content = notes.find((n) => n.id === item.id)?.content ?? '';
-      return { message: `Delete "${titleOf(content)}"?`, detail: 'This note will be permanently deleted.', confirmLabel: 'Delete note' };
+      return { message: `Delete "${titleOf(content)}"?`, detail: 'It moves to Recently deleted (in the … menu), where you can restore it.', confirmLabel: 'Delete note' };
     }
     const name = folders.find((f) => f.id === item.id)?.name ?? '';
     return {
@@ -146,8 +149,22 @@ function App() {
         onDelete={setPendingDelete}
         onExport={() => downloadBackup(notes, folders)}
         onImport={startImport}
+        onOpenTrash={() => setTrashOpen(true)}
         footer={<SyncStatusBar sync={sync} />}
       />
+      {trashOpen && (
+        <TrashPanel
+          deleted={store.deleted}
+          notes={notes}
+          onClose={closeTrash}
+          onRestore={(restored) => {
+            const folderId = folders.some((f) => f.id === restored.folderId) ? restored.folderId : null;
+            setNotes((prev) => [{ ...restored, folderId, updatedAt: Date.now(), order: firstOrder() }, ...prev]);
+            setActiveId(restored.id);
+            setTrashOpen(false);
+          }}
+        />
+      )}
       {pendingImport && (
         <ConfirmDialog
           {...importPrompt(pendingImport)}

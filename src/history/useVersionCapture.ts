@@ -24,6 +24,12 @@ export function useVersionCapture(notes: Note[]) {
     const before = previous.current;
     previous.current = new Map(notes.map((n) => [n.id, n]));
 
+    // A deleted note's last content is kept, so it can be restored from Recently deleted.
+    const present = new Set(notes.map((n) => n.id));
+    for (const [id, old] of before) {
+      if (!present.has(id)) void addVersion(id, old.content, undefined, { deletedFrom: { folderId: old.folderId } });
+    }
+
     for (const note of notes) {
       const old = before.get(note.id);
       if (!old || old.content === note.content) continue;

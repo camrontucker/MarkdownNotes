@@ -36,6 +36,7 @@ interface SidebarProps {
   onExport: () => void;
   onImport: (file: File) => void;
   footer?: ReactNode;
+  onOpenTrash: () => void;
 }
 
 const indent = (depth: number) => ({ paddingLeft: 12 + depth * 18 });
@@ -65,6 +66,7 @@ export function Sidebar({
   onExport,
   onImport,
   footer,
+  onOpenTrash,
 }: SidebarProps) {
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -426,6 +428,7 @@ export function Sidebar({
           actions={[
             { label: 'Export all notes', icon: <Icon name="download" />, run: onExport },
             { label: 'Import notes…', icon: <Icon name="upload" />, run: () => importInput.current?.click() },
+            { label: 'Recently deleted', icon: <Icon name="trash" />, run: onOpenTrash },
           ]}
         />
       )}

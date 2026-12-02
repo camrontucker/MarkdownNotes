@@ -9,6 +9,8 @@ export interface Version {
   /** When this content was current (ms). */
   at: number;
   content: string;
+  /** Set on the version saved when a note is deleted: the folder it was in. */
+  deletedFrom?: { folderId: string | null };
 }
 
 /** Newest versions kept per note; older ones are thinned out (see prune). */
@@ -51,8 +53,8 @@ export async function latestVersion(noteId: string): Promise<Version | undefined
   return (await listVersions(noteId))[0];
 }
 
-export async function addVersion(noteId: string, content: string, at = Date.now()) {
-  await request((await store('readwrite')).add({ noteId, content, at }));
+export async function addVersion(noteId: string, content: string, at = Date.now(), extra: Partial<Version> = {}) {
+  await request((await store('readwrite')).add({ ...extra, noteId, content, at }));
   await prune(noteId);
 }
 
@@ -77,4 +79,11 @@ async function prune(noteId: string) {
   if (removing.length === 0) return;
   const s = await store('readwrite');
   await Promise.all(removing.map((v) => request(s.delete(v.id!))));
+}
+
+/** Permanently removes every version of a note. */
+export async function deleteHistory(noteId: string) {
+  const s = await store('readwrite');
+  const keys = await request(s.index('noteId').getAllKeys(noteId));
+  await Promise.all(keys.map((key) => request(s.delete(key))));
 }
