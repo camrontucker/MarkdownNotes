@@ -21,6 +21,7 @@ interface EditorProps {
   onChange: (content: string) => void;
   theme: Theme;
   settingsButton: React.ReactNode;
+  historyButton: React.ReactNode;
 }
 
 const editorTheme = EditorView.theme({
@@ -38,7 +39,7 @@ const editorTheme = EditorView.theme({
 /** Ctrl/Cmd + key shortcuts, shared by the editor and the preview. */
 const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
-export function Editor({ content, onChange, theme, settingsButton }: EditorProps) {
+export function Editor({ content, onChange, theme, settingsButton, historyButton }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -111,6 +112,7 @@ export function Editor({ content, onChange, theme, settingsButton }: EditorProps
   return (
     <div className="editor-area">
       <Toolbar blockLabel={blockTypeOf(cursor.text)} onRun={run}>
+        {historyButton}
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button
           className={`tool-btn ${editorVisible ? 'open' : ''}`}

@@ -11,6 +11,8 @@ import { titleOf, withTitle } from './noteText';
 import { useStoredNumber } from './storage';
 import { useSync } from './useSync';
 import { useNotesStore } from './useNotesStore';
+import { useVersionCapture } from './history/useVersionCapture';
+import { HistoryButton } from './components/HistoryPanel';
 import type { Folder, ItemRef, Note } from './types';
 import { useSettings } from './useSettings';
 import './App.css';
@@ -31,6 +33,7 @@ function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
   const sync = useSync(store);
+  useVersionCapture(notes);
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);
@@ -173,6 +176,9 @@ function App() {
           onChange={(content) => editNote(activeNote.id, content)}
           theme={settings.theme}
           settingsButton={<SettingsButton settings={settings} sync={sync} />}
+          historyButton={
+            <HistoryButton noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />
+          }
         />
       ) : (
         <div className="editor-area empty-editor">

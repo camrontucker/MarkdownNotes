@@ -1,0 +1,80 @@
+/**
+ * Past versions of each note, kept in this browser's IndexedDB (they can outgrow localStorage).
+ * History is per browser: it isn't part of the synced notes.json.
+ */
+
+export interface Version {
+  id?: number;
+  noteId: string;
+  /** When this content was current (ms). */
+  at: number;
+  content: string;
+}
+
+/** Newest versions kept per note; older ones are thinned out (see prune). */
+const KEEP_RECENT = 50;
+const KEEP_MAX = 200;
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function db(): Promise<IDBDatabase> {
+  dbPromise ??= new Promise((resolve, reject) => {
+    const open = indexedDB.open('mdnotes-history', 1);
+    open.onupgradeneeded = () => {
+      const store = open.result.createObjectStore('versions', { keyPath: 'id', autoIncrement: true });
+      store.createIndex('noteId', 'noteId');
+    };
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  return dbPromise;
+}
+
+function request<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function store(mode: IDBTransactionMode) {
+  return (await db()).transaction('versions', mode).objectStore('versions');
+}
+
+/** All versions of a note, newest first. */
+export async function listVersions(noteId: string): Promise<Version[]> {
+  const all = await request<Version[]>((await store('readonly')).index('noteId').getAll(noteId));
+  return all.sort((a, b) => b.at - a.at);
+}
+
+export async function latestVersion(noteId: string): Promise<Version | undefined> {
+  return (await listVersions(noteId))[0];
+}
+
+export async function addVersion(noteId: string, content: string, at = Date.now()) {
+  await request((await store('readwrite')).add({ noteId, content, at }));
+  await prune(noteId);
+}
+
+/**
+ * Keeps the newest KEEP_RECENT versions as they are; older than that, one per hour for a day
+ * back and one per day before that, up to KEEP_MAX in all.
+ */
+async function prune(noteId: string) {
+  const versions = await listVersions(noteId);
+  if (versions.length <= KEEP_RECENT) return;
+  const keep = new Set(versions.slice(0, KEEP_RECENT).map((v) => v.id));
+  const seen = new Set<string>();
+  const dayAgo = Date.now() - 86_400_000;
+  for (const v of versions.slice(KEEP_RECENT)) {
+    const bucket = v.at > dayAgo ? `h${Math.floor(v.at / 3_600_000)}` : `d${Math.floor(v.at / 86_400_000)}`;
+    if (!seen.has(bucket) && keep.size < KEEP_MAX) {
+      seen.add(bucket);
+      keep.add(v.id);
+    }
+  }
+  const removing = versions.filter((v) => !keep.has(v.id));
+  if (removing.length === 0) return;
+  const s = await store('readwrite');
+  await Promise.all(removing.map((v) => request(s.delete(v.id!))));
+}
