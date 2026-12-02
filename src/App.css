@@ -1218,7 +1218,7 @@ body.resizing {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 10px 8px;
+  margin: 10px 10px 8px;
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
