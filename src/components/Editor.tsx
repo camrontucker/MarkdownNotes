@@ -14,14 +14,13 @@ import type { Theme } from '../useTheme';
 import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
 import { TableTools } from './TableTools';
-import { ThemeToggle } from './ThemeToggle';
 import { Toolbar } from './Toolbar';
 
 interface EditorProps {
   content: string;
   onChange: (content: string) => void;
   theme: Theme;
-  onToggleTheme: () => void;
+  settingsButton: React.ReactNode;
 }
 
 const editorTheme = EditorView.theme({
@@ -39,7 +38,7 @@ const editorTheme = EditorView.theme({
 /** Ctrl/Cmd + key shortcuts, shared by the editor and the preview. */
 const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
-export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps) {
+export function Editor({ content, onChange, theme, settingsButton }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -129,7 +128,7 @@ export function Editor({ content, onChange, theme, onToggleTheme }: EditorProps)
         >
           <Icon name="eye" />
         </button>
-        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        {settingsButton}
       </Toolbar>
       <div className="editor-panes">
         <div className="editor-pane" hidden={!editorVisible}>

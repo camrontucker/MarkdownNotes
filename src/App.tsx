@@ -4,12 +4,12 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
-import { ThemeToggle } from './components/ThemeToggle';
+import { SettingsButton } from './components/Settings';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
 import { useStoredList, useStoredNumber } from './storage';
 import type { Folder, ItemRef, Note } from './types';
-import { useTheme } from './useTheme';
+import { useSettings } from './useSettings';
 import './App.css';
 
 function newNote(folderId: string | null): Note {
@@ -30,7 +30,7 @@ function App() {
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);
-  const { theme, toggleTheme } = useTheme();
+  const settings = useSettings();
 
   const [pendingDelete, setPendingDelete] = useState<ItemRef | null>(null);
   const cancelDelete = useCallback(() => setPendingDelete(null), []);
@@ -166,12 +166,12 @@ function App() {
         <Editor
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
-          theme={theme}
-          onToggleTheme={toggleTheme}
+          theme={settings.theme}
+          settingsButton={<SettingsButton settings={settings} />}
         />
       ) : (
         <div className="editor-area empty-editor">
-          <ThemeToggle theme={theme} onToggle={toggleTheme} className="empty-theme-toggle" />
+          <SettingsButton settings={settings} className="empty-theme-toggle" />
           <p>Select or create a note to get started.</p>
         </div>
       )}

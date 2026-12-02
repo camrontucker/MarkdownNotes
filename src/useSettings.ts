@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react';
+import { DEFAULT_FONT, fontByName } from './previewFonts';
+import { useStoredNumber, useStoredString } from './storage';
+import { useTheme } from './useTheme';
+
+export const DEFAULT_FONT_SIZE = 16;
+export const DEFAULT_LINE_HEIGHT = 1.6;
+
+/** App-wide preferences: theme and preview typography. Applied as CSS variables on the root element. */
+export function useSettings() {
+  const { theme, toggleTheme } = useTheme();
+  const [fontName, setFontName] = useStoredString('mdnotes.previewFont', DEFAULT_FONT);
+  const [fontSize, setFontSize] = useStoredNumber('mdnotes.previewFontSize', DEFAULT_FONT_SIZE);
+  const [lineHeight, setLineHeight] = useStoredNumber('mdnotes.previewLineHeight', DEFAULT_LINE_HEIGHT);
+  /** A font shown while hovering it in the picker, without choosing it. */
+  const [trialFont, setTrialFont] = useState<string | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--preview-font', fontByName(trialFont ?? fontName).stack);
+    root.setProperty('--preview-font-size', `${fontSize}px`);
+    root.setProperty('--preview-line-height', String(lineHeight));
+  }, [fontName, trialFont, fontSize, lineHeight]);
+
+  function reset() {
+    setFontName(DEFAULT_FONT);
+    setFontSize(DEFAULT_FONT_SIZE);
+    setLineHeight(DEFAULT_LINE_HEIGHT);
+  }
+
+  return { theme, toggleTheme, fontName, setFontName, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset };
+}
+
+export type Settings = ReturnType<typeof useSettings>;
