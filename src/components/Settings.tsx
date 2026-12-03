@@ -72,12 +72,6 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
               ))}
             </div>
           </div>
-        </section>
-
-        <StorageSettings sync={sync} />
-
-        <section className="settings-section">
-          <h3>Preview text</h3>
           <div className="settings-row">
             <span>Font</span>
             <FontSelect settings={settings} />
@@ -103,6 +97,8 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             Reset to defaults
           </button>
         </section>
+
+        <StorageSettings sync={sync} />
       </aside>
     </>
   );
