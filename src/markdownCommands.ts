@@ -157,3 +157,5 @@ export const redo: Command = (view) => {
   cmRedo(view);
   view.focus();
 };
+export const mermaid = insertBlock('```mermaid\ngraph TD\n  A[Start] --> B[End]\n```', 'graph TD');
+
