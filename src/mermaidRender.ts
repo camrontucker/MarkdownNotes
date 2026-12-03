@@ -43,6 +43,10 @@ function appColors() {
     primaryTextColor: v('--text'),
     // --border is too faint against the box fill; the faint text color gives a clear but quiet outline.
     primaryBorderColor: v('--text-faint'),
+    nodeBorder: v('--text-faint'), // what flowcharts actually read
+    // Mermaid 12 outlines shapes with a light-to-dark gradient by default, which fades the border out
+    // along each shape; a solid outline in the border color reads better.
+    useGradient: false,
     lineColor: v('--text-muted'),
   };
 }
