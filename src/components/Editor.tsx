@@ -91,6 +91,21 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     }
   }, [html, previewVisible, theme, diagramStyle]);
 
+  // Keep the toolbar's text style in step with the caret while editing in the preview.
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const preview = previewRef.current;
+      const view = editorRef.current?.view;
+      if (!preview || !view || document.activeElement !== preview || previewOriginal.current) return;
+      const range = sourceRangeOf(preview, view.state.doc.toString());
+      if (!range) return;
+      const line = view.state.doc.lineAt(range.to);
+      setCursor({ line: line.number, column: range.to - line.from + 1, text: line.text });
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
+  }, []);
+
   const latestContent = useRef(content);
   useEffect(() => {
     latestContent.current = content;
