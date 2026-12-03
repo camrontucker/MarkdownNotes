@@ -283,6 +283,8 @@ body.resizing {
   gap: 6px;
   overflow-y: auto;
   width: 100%;
+  /* Room at the top so the first item's border and selection ring aren't clipped by the scroll area. */
+  padding-top: 4px;
   padding-bottom: 8px;
 }
 
