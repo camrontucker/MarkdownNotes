@@ -26,6 +26,26 @@ function load(): Promise<Mermaid> {
   return loading;
 }
 
+/**
+ * Diagram colors taken from the app's theme, so diagrams match the UI. Also turns off mermaid's drop shadow:
+ * in the dark theme it's a light grey that reads as a glow around every shape.
+ */
+function appColors() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string) => css.getPropertyValue(name).trim();
+  return {
+    dropShadow: 'none',
+    fontFamily: 'inherit',
+    background: v('--bg'),
+    primaryColor: v('--bg-hover'),
+    secondaryColor: v('--bg-sidebar'),
+    tertiaryColor: v('--bg-active'),
+    primaryTextColor: v('--text'),
+    primaryBorderColor: v('--border'),
+    lineColor: v('--text-muted'),
+  };
+}
+
 /** A block's diagram source, stored URI-encoded in `data-source`. */
 export const mermaidSource = (block: HTMLElement) => decodeURIComponent(block.dataset.source ?? '');
 
@@ -44,7 +64,7 @@ export async function renderMermaid(root: HTMLElement, theme: Theme) {
 
   const mermaid = await load();
   if (configuredTheme !== theme) {
-    mermaid.initialize({ startOnLoad: false, theme: theme === 'dark' ? 'dark' : 'default', securityLevel: 'strict' });
+    mermaid.initialize({ startOnLoad: false, theme: theme === 'dark' ? 'dark' : 'default', securityLevel: 'strict', themeVariables: appColors() });
     configuredTheme = theme;
   }
   for (const block of pending) {
