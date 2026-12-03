@@ -234,10 +234,20 @@ body.resizing {
 }
 
 .folder-disclosure {
-  width: 12px;
-  font-size: 10px;
+  display: inline-flex;
+  width: 16px;
   color: var(--text-muted);
   flex-shrink: 0;
+}
+
+.folder-disclosure .icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.12s;
+}
+
+.folder-disclosure.closed .icon {
+  transform: rotate(-90deg);
 }
 
 .folder-icon {
@@ -1257,3 +1267,9 @@ body.resizing {
 .search-result-snippet mark { background: rgb(250 204 21 / 45%); color: var(--text); border-radius: 2px; }
 .empty-state { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
 .empty-actions { display: inline-flex; gap: 2px; margin-left: auto; }
+
+/* ---------- Mermaid diagrams ---------- */
+.md-mermaid { margin: 12px 0; text-align: center; overflow-x: auto; user-select: none; }
+.md-mermaid svg { max-width: 100%; height: auto; }
+.md-mermaid > pre { text-align: left; }
+.md-mermaid-error { text-align: left; color: var(--danger); font-size: 12px; white-space: pre-wrap; }

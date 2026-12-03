@@ -7,6 +7,7 @@ import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
+import { renderMermaid } from '../mermaidRender';
 import { handleEnter } from '../previewKeys';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
 import { useStoredBoolean, useStoredNumber } from '../storage';
@@ -73,7 +74,10 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
   // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
   useEffect(() => {
     const preview = previewRef.current;
-    if (preview && (document.activeElement !== preview || returnToPreview.current)) preview.innerHTML = html;
+    if (preview && (document.activeElement !== preview || returnToPreview.current)) {
+      preview.innerHTML = html;
+      void renderMermaid(preview, theme);
+    }
     // After a toolbar command started from the preview, hand the caret back to it.
     const view = editorRef.current?.view;
     if (preview && view && returnToPreview.current) {
@@ -82,7 +86,7 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
       preview.focus();
       selectInPreview(preview, view.state.doc.toString(), from, to);
     }
-  }, [html, previewVisible]);
+  }, [html, previewVisible, theme]);
 
   const latestContent = useRef(content);
   useEffect(() => {
@@ -197,7 +201,11 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
                 contentEditable
                 suppressContentEditableWarning
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
-                onBlur={() => previewRef.current && (previewRef.current.innerHTML = html)}
+                onBlur={() => {
+                  if (!previewRef.current) return;
+                  previewRef.current.innerHTML = html;
+                  void renderMermaid(previewRef.current, theme);
+                }}
                 onInput={syncFromPreview}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

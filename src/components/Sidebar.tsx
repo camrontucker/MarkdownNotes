@@ -333,7 +333,9 @@ export function Sidebar({
           {...itemProps(item)}
           {...rowDrop(item, folder.parentId, open)}
         >
-          <span className="folder-disclosure">{open ? '▾' : '▸'}</span>
+          <span className={`folder-disclosure ${open ? '' : 'closed'}`}>
+            <Icon name="chevron-down" />
+          </span>
           <span className="folder-icon">
             <Icon name={open ? 'folder-open' : 'folder'} />
           </span>

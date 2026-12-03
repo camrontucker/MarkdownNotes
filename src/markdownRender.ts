@@ -96,7 +96,15 @@ const marked = new Marked({
   gfm: true,
   extensions: [blockDirective, inlineDirective, mention],
   // Task checkboxes stay enabled so they can be toggled in the editable preview.
-  renderer: { checkbox: ({ checked }) => `<input type="checkbox"${checked ? ' checked' : ''}>` },
+  renderer: {
+    checkbox: ({ checked }) => `<input type="checkbox"${checked ? ' checked' : ''}>`,
+    // Mermaid diagrams are drawn after rendering (see mermaidRender); until then the source shows as code.
+    // The source is URI-encoded: the sanitizer drops attributes containing "-->", a common mermaid arrow.
+    code({ text, lang }) {
+      if (lang?.trim() !== 'mermaid') return false;
+      return `<div class="md-mermaid" contenteditable="false" data-source="${encodeURIComponent(text)}"><pre><code>${escapeHtml(text)}</code></pre></div>`;
+    },
+  },
 });
 
 export function renderMarkdown(content: string): string {

@@ -18,6 +18,7 @@
     "codemirror": "^6.0.2",
     "dompurify": "^3.5.0",
     "marked": "^18.3.0",
+    "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "turndown": "^7.2.5",

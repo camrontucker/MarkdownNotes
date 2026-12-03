@@ -62,6 +62,12 @@ turndown.addRule('columns', {
     fenced('columns', [...node.children].map((column) => turndown.turndown(column as HTMLElement).trim()).join('\n|||\n')),
 });
 
+// A drawn diagram goes back to its ```mermaid source.
+turndown.addRule('mermaid', {
+  filter: hasClass('md-mermaid'),
+  replacement: (_content, node) => `\n\n\`\`\`mermaid\n${decodeURIComponent(node.dataset.source ?? '').replace(/\n$/, '')}\n\`\`\`\n\n`,
+});
+
 turndown.addRule('status', {
   filter: hasClass('md-status'),
   replacement: (content, node) => `:status[${content}]{${node.dataset.color}}`,
