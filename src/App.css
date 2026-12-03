@@ -593,6 +593,14 @@ body.resizing {
 .editor-scroll {
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+
+/* Pin CodeMirror to the pane so its own scroller gets a fixed height and scrolls long notes. */
+.editor-scroll > .cm-theme,
+.editor-scroll > div {
+  position: absolute;
+  inset: 0;
 }
 
 /* CodeMirror draws the selection behind the text, where tinted lines (panels, code) would hide it.
