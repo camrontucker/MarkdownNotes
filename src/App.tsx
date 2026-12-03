@@ -8,6 +8,7 @@ import { SettingsButton } from './components/Settings';
 import { TrashPanel } from './components/TrashPanel';
 import { SyncStatusBar } from './components/SyncStatus';
 import { SyncBanner } from './components/SyncBanner';
+import { isMobileScreen, MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
 import { useStoredList, useStoredNumber } from './storage';
@@ -44,7 +45,9 @@ function App() {
   const sync = useSync(store);
   useVersionCapture(notes);
   const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
-  const [collapsed, setCollapsed] = useState(false);
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  // Phones start with the notes list folded away, leaving the screen to the note.
+  const [collapsed, setCollapsed] = useState(isMobileScreen);
   const [sidebarWidth, setSidebarWidth] = useStoredNumber('mdnotes.sidebarWidth', 280);
   const settings = useSettings();
 
@@ -195,6 +198,8 @@ function App() {
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         onSelect={(id, reveal) => {
           setActiveId(id);
+          // On a phone the open list covers the note; picking one closes it.
+          if (mobile) setCollapsed(true);
           if (reveal) setReveal((r) => ({ text: reveal, n: (r?.n ?? 0) + 1 }));
         }}
         onCreateNote={createNote}
@@ -205,7 +210,13 @@ function App() {
         onExport={() => downloadBackup(notes, folders)}
         onImport={startImport}
         onOpenTrash={() => setTrashOpen(true)}
-        footer={<SyncStatusBar sync={sync} />}
+        footer={
+          <>
+            <SyncStatusBar sync={sync} />
+            {mobile && <div className="sidebar-settings"><SettingsButton settings={settings} sync={sync} /></div>}
+          </>
+        }
+        railFooter={mobile && <SettingsButton settings={settings} sync={sync} />}
       />
       {trashOpen && (
         <TrashPanel
@@ -272,7 +283,8 @@ function App() {
           )}
         </ConfirmDialog>
       )}
-      {!collapsed && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
+      {mobile && !collapsed && <div className="sidebar-backdrop" onClick={() => setCollapsed(true)} />}
+      {!collapsed && !mobile && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
       {activeNote ? (
         <Editor
           content={activeNote.content}
@@ -280,7 +292,7 @@ function App() {
           theme={settings.theme}
           diagramStyle={settings.diagramStyle}
           reveal={reveal}
-          settingsButton={<SettingsButton settings={settings} sync={sync} />}
+          settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
           historyButton={
             <HistoryButton noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />
           }
