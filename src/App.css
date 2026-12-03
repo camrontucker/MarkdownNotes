@@ -1166,8 +1166,11 @@ body.resizing {
     flex-wrap: wrap;
     padding: 10px 10px 8px 12px;
   }
-  .sync-banner-text { flex: 1 1 calc(100% - 30px); }
-  .sync-banner-action { margin-left: auto; }
+  /* Rows, not columns: logo, message and close on top; the action button on its own row below. */
+  .sync-banner { row-gap: 8px; align-items: flex-start; }
+  .sync-banner .sync-banner-text { flex: 1 1 calc(100% - 72px); }
+  .sync-banner .sync-banner-close { order: 1; }
+  .sync-banner .sync-banner-action { order: 2; margin-left: auto; }
 }
 .sync-banner.stopped { border-color: #e2a03f; background: color-mix(in srgb, #e2a03f 12%, var(--bg)); }
 .sync-banner-text { flex: 1; line-height: 1.4; }
