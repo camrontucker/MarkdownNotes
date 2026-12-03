@@ -1457,3 +1457,25 @@ body.resizing {
   .sidebar-header { padding: 12px; }
   .settings-section { padding: 12px; }
 }
+
+/* Settings: header and section links stay at the top while the sections scroll. */
+.settings-top { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.settings-nav { display: flex; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.settings-nav button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border: none; border-radius: 6px;
+  background: none; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer;
+}
+.settings-nav button:hover { background: var(--bg-hover); color: var(--text); }
+.settings-nav button.selected { background: var(--bg-active); color: var(--accent); }
+.settings-nav .icon { width: 15px; height: 15px; }
+.settings-section { scroll-margin-top: 100px; }
+
+/* The nav fills the visible screen (dvh: phones' address bars don't push the bottom off-screen);
+   its list scrolls inside it so the settings gear stays pinned at the bottom. */
+.app { height: 100dvh; }
+.sidebar { min-height: 0; overflow: hidden; }
+.sidebar .note-list { min-height: 0; }
+.sidebar.collapsed .rail-items { flex: 1; min-height: 0; }
+.rail-footer, .sidebar-settings { flex-shrink: 0; }
+.sidebar-settings { justify-content: flex-start; }

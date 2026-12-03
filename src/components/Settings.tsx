@@ -8,6 +8,11 @@ import { Icon } from './Icon';
 
 const KINDS: FontKind[] = ['Sans-serif', 'Monospace', 'Serif'];
 
+const SECTIONS = [
+  { id: 'settings-storage', label: 'Storage', icon: 'folder' },
+  { id: 'settings-appearance', label: 'Appearance', icon: 'eye' },
+] as const;
+
 const THEMES = [
   { id: 'system', label: 'System', icon: 'monitor' },
   { id: 'light', label: 'Light', icon: 'sun' },
@@ -31,6 +36,8 @@ export function SettingsButton({ settings, sync, className = '' }: { settings: S
 function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: Sync; onClose: () => void }) {
   const { themeChoice, setThemeChoice, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
+  const [current, setCurrent] = useState<string>(SECTIONS[0].id);
+
   useEffect(() => {
     const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', closeOnEscape);
@@ -44,16 +51,32 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
     <>
       <div className="settings-backdrop" onMouseDown={onClose} />
       <aside className="settings-panel" aria-label="Settings">
-        <header className="settings-header">
-          <h2>Settings</h2>
-          <button className="square-btn" title="Close settings" onClick={onClose}>
-            <Icon name="x" />
-          </button>
-        </header>
+        <div className="settings-top">
+          <header className="settings-header">
+            <h2>Settings</h2>
+            <button className="square-btn" title="Close settings" onClick={onClose}>
+              <Icon name="x" />
+            </button>
+          </header>
+          <nav className="settings-nav">
+            {SECTIONS.map((s) => (
+              <button
+                key={s.id}
+                className={current === s.id ? 'selected' : ''}
+                aria-pressed={current === s.id}
+                onClick={() => setCurrent(s.id)}
+              >
+                <Icon name={s.icon} />
+                {s.label}
+              </button>
+            ))}
+          </nav>
+        </div>
 
-        <StorageSettings sync={sync} />
+        {current === 'settings-storage' && <StorageSettings sync={sync} />}
 
-        <section className="settings-section">
+        {current === 'settings-appearance' && (
+        <section className="settings-section" id="settings-appearance">
           <div className="settings-heading">
             <h3>Appearance</h3>
             <button className="settings-reset" onClick={reset}>
@@ -110,6 +133,7 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             <output>{lineHeight.toFixed(2)}</output>
           </label>
         </section>
+        )}
       </aside>
     </>
   );

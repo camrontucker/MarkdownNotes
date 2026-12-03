@@ -6,7 +6,6 @@ import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
 import { SettingsButton } from './components/Settings';
 import { TrashPanel } from './components/TrashPanel';
-import { SyncStatusBar } from './components/SyncStatus';
 import { SyncBanner } from './components/SyncBanner';
 import { isMobileScreen, MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { placeAt, wouldCreateCycle } from './folderTree';
@@ -210,12 +209,7 @@ function App() {
         onExport={() => downloadBackup(notes, folders)}
         onImport={startImport}
         onOpenTrash={() => setTrashOpen(true)}
-        footer={
-          <>
-            <SyncStatusBar sync={sync} />
-            {mobile && <div className="sidebar-settings"><SettingsButton settings={settings} sync={sync} /></div>}
-          </>
-        }
+        footer={mobile && <div className="sidebar-settings"><SettingsButton settings={settings} sync={sync} /></div>}
         railFooter={mobile && <SettingsButton settings={settings} sync={sync} />}
       />
       {trashOpen && (

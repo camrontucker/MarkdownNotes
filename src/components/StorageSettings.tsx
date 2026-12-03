@@ -11,7 +11,7 @@ export function StorageSettings({ sync }: { sync: Sync }) {
   const cloudOk = cloudAvailable();
 
   return (
-    <section className="settings-section">
+    <section className="settings-section" id="settings-storage">
       <h3>Storage</h3>
       <p className="settings-text">
         Notes are always saved in this browser. To keep them in your own storage too, and share them between devices,
