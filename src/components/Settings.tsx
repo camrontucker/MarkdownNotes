@@ -8,6 +8,12 @@ import { Icon } from './Icon';
 
 const KINDS: FontKind[] = ['Sans-serif', 'Monospace', 'Serif'];
 
+const THEMES = [
+  { id: 'light', label: 'Light', icon: 'sun' },
+  { id: 'dark', label: 'Dark', icon: 'moon' },
+  { id: 'system', label: 'System', icon: 'monitor' },
+] as const;
+
 /** Opens the settings panel: theme, preview typography, and future preferences. */
 export function SettingsButton({ settings, sync, className = '' }: { settings: Settings; sync: Sync; className?: string }) {
   const [open, setOpen] = useState(false);
@@ -23,7 +29,7 @@ export function SettingsButton({ settings, sync, className = '' }: { settings: S
 }
 
 function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: Sync; onClose: () => void }) {
-  const { theme, toggleTheme, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
+  const { themeChoice, setThemeChoice, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
   useEffect(() => {
     const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -45,15 +51,17 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
           </button>
         </header>
 
+        <StorageSettings sync={sync} />
+
         <section className="settings-section">
           <h3>Appearance</h3>
           <div className="settings-row">
             <span>Theme</span>
             <div className="segmented">
-              {(['light', 'dark'] as const).map((t) => (
-                <button key={t} className={theme === t ? 'selected' : ''} onClick={() => theme !== t && toggleTheme()}>
-                  <Icon name={t === 'light' ? 'sun' : 'moon'} />
-                  {t === 'light' ? 'Light' : 'Dark'}
+              {THEMES.map((t) => (
+                <button key={t.id} className={themeChoice === t.id ? 'selected' : ''} onClick={() => setThemeChoice(t.id)}>
+                  <Icon name={t.icon} />
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -77,7 +85,7 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             <FontSelect settings={settings} />
           </div>
           <label className="settings-row">
-            <span>Size</span>
+            <span>Font size</span>
             <input type="range" min={11} max={22} step={0.5} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} />
             <output>{fontSize}px</output>
           </label>
@@ -97,8 +105,6 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             Reset to defaults
           </button>
         </section>
-
-        <StorageSettings sync={sync} />
       </aside>
     </>
   );

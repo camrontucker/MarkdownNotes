@@ -9,7 +9,7 @@ export const DEFAULT_LINE_HEIGHT = 1.6;
 
 /** App-wide preferences: theme and preview typography. Applied as CSS variables on the root element. */
 export function useSettings() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, themeChoice, setThemeChoice } = useTheme();
   const [fontName, setFontName] = useStoredString('mdnotes.previewFont', DEFAULT_FONT);
   const [fontSize, setFontSize] = useStoredNumber('mdnotes.previewFontSize', DEFAULT_FONT_SIZE);
   const [lineHeight, setLineHeight] = useStoredNumber('mdnotes.previewLineHeight', DEFAULT_LINE_HEIGHT);
@@ -24,13 +24,16 @@ export function useSettings() {
     root.setProperty('--preview-line-height', String(lineHeight));
   }, [fontName, trialFont, fontSize, lineHeight]);
 
+  /** Restores every Appearance setting: theme (back to System), diagrams, and preview typography. */
   function reset() {
+    setThemeChoice('system');
+    setDiagramStyle('app');
     setFontName(DEFAULT_FONT);
     setFontSize(DEFAULT_FONT_SIZE);
     setLineHeight(DEFAULT_LINE_HEIGHT);
   }
 
-  return { theme, toggleTheme, fontName, setFontName, fontSize, setFontSize, lineHeight, setLineHeight, diagramStyle, setDiagramStyle, setTrialFont, reset };
+  return { theme, themeChoice, setThemeChoice, fontName, setFontName, fontSize, setFontSize, lineHeight, setLineHeight, diagramStyle, setDiagramStyle, setTrialFont, reset };
 }
 
 export type Settings = ReturnType<typeof useSettings>;
