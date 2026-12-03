@@ -336,9 +336,6 @@ export function Sidebar({
           <span className="folder-icon">
             <Icon name={open ? 'folder-open' : 'folder'} />
           </span>
-          <span className={`folder-disclosure ${open ? '' : 'closed'}`}>
-            <Icon name="chevron-down" />
-          </span>
           {renaming?.id === folder.id ? (
             renderRenameInput(item)
           ) : (
@@ -352,6 +349,9 @@ export function Sidebar({
               {folder.name}
             </span>
           )}
+          <span className={`folder-disclosure ${open ? '' : 'closed'}`}>
+            <Icon name="chevron-down" />
+          </span>
           {renderActions(item)}
         </div>
         {open && renderChildren(folder.id, depth + 1)}

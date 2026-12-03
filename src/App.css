@@ -192,7 +192,7 @@ body.resizing {
 
 .note-item-title,
 .folder-name {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -263,6 +263,7 @@ body.resizing {
   display: flex;
   gap: 2px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* ---------- Collapsed rail ---------- */
