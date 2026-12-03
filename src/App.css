@@ -1495,6 +1495,12 @@ body.resizing {
 /* The nav fills the visible screen (dvh: phones' address bars don't push the bottom off-screen);
    its list scrolls inside it so the settings gear stays pinned at the bottom. */
 .app { height: 100dvh; }
+/* The page itself never scrolls (only the note and lists do), so the toolbar stays at the top,
+   even when a phone's keyboard opens or its address bar hides. */
+html, body { overflow: hidden; overscroll-behavior: none; }
+@media (max-width: 700px) {
+  .app { position: fixed; inset: 0; width: auto; height: auto; }
+}
 .sidebar { min-height: 0; overflow: hidden; }
 .sidebar .note-list { min-height: 0; }
 .sidebar.collapsed .rail-items { flex: 1; min-height: 0; }
