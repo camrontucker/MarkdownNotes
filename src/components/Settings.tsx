@@ -9,9 +9,9 @@ import { Icon } from './Icon';
 const KINDS: FontKind[] = ['Sans-serif', 'Monospace', 'Serif'];
 
 const THEMES = [
+  { id: 'system', label: 'System', icon: 'monitor' },
   { id: 'light', label: 'Light', icon: 'sun' },
   { id: 'dark', label: 'Dark', icon: 'moon' },
-  { id: 'system', label: 'System', icon: 'monitor' },
 ] as const;
 
 /** Opens the settings panel: theme, preview typography, and future preferences. */
