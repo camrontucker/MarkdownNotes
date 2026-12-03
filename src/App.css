@@ -1157,6 +1157,18 @@ body.resizing {
   font-size: 13px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
+@media (max-width: 700px) {
+  /* Full width on phones, with the message on top and the buttons on a row of their own. */
+  .sync-banner {
+    left: 8px; right: 8px; top: 8px;
+    transform: none;
+    max-width: none;
+    flex-wrap: wrap;
+    padding: 10px 10px 8px 12px;
+  }
+  .sync-banner-text { flex: 1 1 calc(100% - 30px); }
+  .sync-banner-action { margin-left: auto; }
+}
 .sync-banner.stopped { border-color: #e2a03f; background: color-mix(in srgb, #e2a03f 12%, var(--bg)); }
 .sync-banner-text { flex: 1; line-height: 1.4; }
 .sync-banner-action {
