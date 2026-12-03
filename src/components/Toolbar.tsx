@@ -12,13 +12,14 @@ interface MenuItem {
   icon?: ReactNode;
   run?: md.Command;
   submenu?: MenuItem[];
+  mark?: Mark;
   /** Hovering the item shows its effect before it is chosen. */
   previewable?: boolean | 'selection';
 }
 
 /** Binds menu items to the editor, including any submenus. */
 function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPreview?: (command: md.Command | null, needsSelection?: boolean) => void): MenuAction[] {
-  return items.map(({ run, submenu, previewable, ...item }) => ({
+  return items.map(({ run, submenu, previewable, mark: _mark, ...item }) => ({
     ...item,
     run: run && (() => onRun(run)),
     preview: previewable && run && onPreview ? () => onPreview(run, previewable === 'selection') : undefined,
@@ -28,7 +29,7 @@ function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPr
 
 type Tool =
   | { title: string; icon: IconName; run: md.Command; previewable?: boolean | 'selection'; mark?: Mark }
-  | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' }
+  | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid'; mark?: Mark }
   | { title: string; icon: IconName; popover: (pick: (command: md.Command) => void) => ReactNode };
 
 const EMOJIS = [
@@ -47,8 +48,8 @@ const TOOL_GROUPS: Tool[][] = [
     {
       title: 'More formatting',
       items: [
-        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough, previewable: 'selection' },
-        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode, previewable: 'selection' },
+        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough, mark: 'strikethrough', previewable: 'selection' },
+        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode, mark: 'code', previewable: 'selection' },
       ],
     },
   ],
@@ -59,6 +60,7 @@ const TOOL_GROUPS: Tool[][] = [
     {
       title: 'Text color',
       icon: 'text-color',
+      mark: 'color',
       items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c), previewable: 'selection' })),
     },
   ],
@@ -132,6 +134,9 @@ export function Toolbar({ blockLabel, activeMarks, onRun, onPreview, children }:
     setOpen({ title, x: rect.left, y: rect.bottom + 4 });
   }
 
+  const currentColor = [...(activeMarks ?? [])].find((m) => m.startsWith('color:'))?.slice(6);
+  const currentColorClass = currentColor ? `current-color tone-${currentColor}` : '';
+
   function renderTool(tool: Tool) {
     const keepEditorFocus = (e: React.MouseEvent) => {
       e.preventDefault();
@@ -149,7 +154,7 @@ export function Toolbar({ blockLabel, activeMarks, onRun, onPreview, children }:
     return (
       <button
         key={tool.title}
-        className={`tool-btn menu-btn ${open?.title === tool.title ? 'open' : ''}`}
+        className={`tool-btn menu-btn ${open?.title === tool.title ? 'open' : ''} ${'items' in tool && (tool.mark ? activeMarks?.has(tool.mark) : tool.items.some((i) => i.mark && activeMarks?.has(i.mark))) ? 'active' : ''} ${'mark' in tool && tool.mark === 'color' ? currentColorClass : ''}`}
         title={tool.title}
         onMouseDown={keepEditorFocus}
         onClick={(e) => toggleMenu(e, tool.title)}

@@ -1291,3 +1291,9 @@ body.resizing {
 .md-mermaid svg { max-width: 100%; height: auto; }
 .md-mermaid > pre { text-align: left; }
 .md-mermaid-error { text-align: left; color: var(--danger); font-size: 12px; white-space: pre-wrap; }
+
+/* The text color button takes the color at the caret. */
+.tool-btn.current-color .icon {
+  color: var(--tone);
+}
+
