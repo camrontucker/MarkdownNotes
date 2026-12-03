@@ -1442,3 +1442,18 @@ body.resizing {
   .toolbar-right { flex-shrink: 0; gap: 2px; }
   .tool-btn { min-width: 32px; height: 34px; }
 }
+.settings-device-note { font-size: 12px; margin-top: -2px; }
+@media (max-width: 700px) {
+  /* Tighter phone spacing: less padding around the note, smaller heading gaps and editor text. */
+  .preview-pane { padding: 10px 14px; }
+  .markdown-preview h1, .markdown-preview h2, .markdown-preview h3 { margin-top: 0.9em; margin-bottom: 0.4em; }
+  .markdown-preview h1 { font-size: 1.6em; }
+  .markdown-preview h2 { font-size: 1.3em; }
+  .markdown-preview p, .markdown-preview ul, .markdown-preview ol, .markdown-preview pre, .markdown-preview blockquote { margin-top: 0.5em; margin-bottom: 0.5em; }
+  .markdown-preview ul, .markdown-preview ol { padding-left: 1.3em; }
+  .editor-pane .cm-editor { font-size: 14px; }
+  .editor-pane .cm-content { padding: 8px 0; }
+  .editor-pane .cm-gutters .cm-gutterElement { padding: 0 4px 0 2px; }
+  .sidebar-header { padding: 12px; }
+  .settings-section { padding: 12px; }
+}

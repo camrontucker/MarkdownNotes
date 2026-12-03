@@ -89,6 +89,9 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             <span>Font</span>
             <FontSelect settings={settings} />
           </div>
+          <p className="settings-text settings-device-note">
+            Font size and line spacing are set separately {settings.mobile ? 'for phones' : 'for larger screens'}.
+          </p>
           <label className="settings-row">
             <span>Font size</span>
             <input type="range" min={11} max={22} step={0.5} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} />

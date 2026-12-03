@@ -283,7 +283,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button
           className={`tool-btn ${editorVisible ? 'open' : ''}`}
-          title={editorVisible ? 'Hide markdown editor' : 'Show markdown editor'}
+          title={mobile ? 'Markdown editor' : editorVisible ? 'Hide markdown editor' : 'Show markdown editor'}
           disabled={!mobile && editorVisible && !previewVisible}
           onClick={toggleEditor}
         >
@@ -291,7 +291,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
         </button>
         <button
           className={`tool-btn ${previewVisible ? 'open' : ''}`}
-          title={previewVisible ? 'Hide preview' : 'Show preview'}
+          title={mobile ? 'Preview' : previewVisible ? 'Hide preview' : 'Show preview'}
           disabled={!mobile && previewVisible && !editorVisible}
           onClick={togglePreview}
         >
