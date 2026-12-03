@@ -373,6 +373,11 @@ export function Sidebar({
             <button className="icon-btn" title="New folder here" onClick={() => createFolderIn(parentId)}>
               <Icon name="folder-plus" />
             </button>
+            {parentId && (
+              <button className="icon-btn danger" title="Delete folder" onClick={() => onDelete({ type: 'folder', id: parentId })}>
+                <Icon name="trash" />
+              </button>
+            )}
           </span>
         </div>
       );
