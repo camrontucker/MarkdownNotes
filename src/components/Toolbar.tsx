@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import type { Mark } from '../activeMarks';
 import * as md from '../markdownCommands';
 import { COLORS, PANEL_KINDS } from '../markdownRender';
 import { ContextMenu, type MenuAction } from './ContextMenu';
@@ -26,7 +27,7 @@ function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPr
 }
 
 type Tool =
-  | { title: string; icon: IconName; run: md.Command; previewable?: boolean | 'selection' }
+  | { title: string; icon: IconName; run: md.Command; previewable?: boolean | 'selection'; mark?: Mark }
   | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' }
   | { title: string; icon: IconName; popover: (pick: (command: md.Command) => void) => ReactNode };
 
@@ -40,9 +41,9 @@ const swatch = (tone: string) => <span className={`swatch tone-${tone}`} />;
 
 const TOOL_GROUPS: Tool[][] = [
   [
-    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold, previewable: 'selection' },
-    { title: 'Underline', icon: 'underline', run: md.underline, previewable: 'selection' },
-    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic, previewable: 'selection' },
+    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold, mark: 'bold', previewable: 'selection' },
+    { title: 'Underline', icon: 'underline', run: md.underline, mark: 'underline', previewable: 'selection' },
+    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic, mark: 'italic', previewable: 'selection' },
     {
       title: 'More formatting',
       items: [
@@ -101,13 +102,15 @@ const TOOL_GROUPS: Tool[][] = [
 
 interface ToolbarProps {
   blockLabel: string;
+  /** Inline formats at the caret, shown as pressed buttons. */
+  activeMarks?: Set<Mark>;
   onRun: (command: md.Command) => void;
   /** Temporarily applies a command while its menu item is hovered; null puts the text back. */
   onPreview?: (command: md.Command | null, needsSelection?: boolean) => void;
   children?: ReactNode;
 }
 
-export function Toolbar({ blockLabel, onRun, onPreview, children }: ToolbarProps) {
+export function Toolbar({ blockLabel, activeMarks, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
   const close = useCallback(() => {
     onPreview?.(null);
@@ -136,7 +139,7 @@ export function Toolbar({ blockLabel, onRun, onPreview, children }: ToolbarProps
     };
     if ('run' in tool) {
       return (
-        <button key={tool.title} className="tool-btn" title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}
+        <button key={tool.title} className={`tool-btn ${tool.mark && activeMarks?.has(tool.mark) ? 'active' : ''}`} aria-pressed={tool.mark ? !!activeMarks?.has(tool.mark) : undefined} title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}
           onMouseEnter={tool.previewable ? () => onPreview?.(tool.run, tool.previewable === 'selection') : undefined}
           onMouseLeave={tool.previewable ? () => onPreview?.(null) : undefined}>
           <Icon name={tool.icon} />

@@ -4,6 +4,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { EditorSelection, Prec, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
+import { marksInPreview, marksInSource, type Mark } from '../activeMarks';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
@@ -49,6 +50,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
+  const [marks, setMarks] = useState<Set<Mark>>(() => new Set());
   const [hoveredCell, setHoveredCell] = useState<HTMLTableCellElement | null>(null);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -101,6 +103,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       if (!range) return;
       const line = view.state.doc.lineAt(range.to);
       setCursor({ line: line.number, column: range.to - line.from + 1, text: line.text });
+      setMarks(marksInPreview(preview));
     };
     document.addEventListener('selectionchange', onSelectionChange);
     return () => document.removeEventListener('selectionchange', onSelectionChange);
@@ -139,6 +142,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       const pos = update.state.selection.main.head;
       const line = update.state.doc.lineAt(pos);
       setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
+      setMarks(marksInSource(update.state));
     });
     const shortcuts = Prec.high(keymap.of(Object.entries(SHORTCUTS).map(([key, run]) => ({ key: `Mod-${key}`, run: (view: EditorView) => (run(view), true) }))));
     return [markdown(), editorTheme, EditorView.lineWrapping, extendedHighlighting, cursorTracker, shortcuts];
@@ -216,7 +220,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
 
   return (
     <div className="editor-area">
-      <Toolbar blockLabel={blockTypeOf(cursor.text)} onRun={run} onPreview={previewCommand}>
+      <Toolbar blockLabel={blockTypeOf(cursor.text)} activeMarks={marks} onRun={run} onPreview={previewCommand}>
         {historyButton}
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button
