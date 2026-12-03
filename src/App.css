@@ -1445,7 +1445,10 @@ body.resizing {
 .settings-device-note { font-size: 12px; margin-top: -2px; }
 @media (max-width: 700px) {
   /* Tighter phone spacing: less padding around the note, smaller heading gaps and editor text. */
-  .preview-pane { padding: 10px 14px; }
+  .preview-pane { padding: 6px 14px 10px; }
+  .markdown-preview > :first-child { margin-top: 0; }
+  .editor-toolbar { padding: 2px 6px; }
+  .tool-btn { height: 30px; }
   .markdown-preview h1, .markdown-preview h2, .markdown-preview h3 { margin-top: 0.9em; margin-bottom: 0.4em; }
   .markdown-preview h1 { font-size: 1.6em; }
   .markdown-preview h2 { font-size: 1.3em; }
