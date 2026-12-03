@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
-import { EditorSelection, Prec } from '@codemirror/state';
+import { EditorSelection, Prec, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
@@ -53,6 +53,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const returnToPreview = useRef(false);
+  /** The text and selection from before a hovered menu item was previewed. */
+  const previewOriginal = useRef<{ doc: string; selection: EditorSelection; fromPreview: boolean } | null>(null);
 
   const html = useMemo(() => renderMarkdown(content), [content]);
 
@@ -75,7 +77,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
   useEffect(() => {
     const preview = previewRef.current;
-    if (preview && (document.activeElement !== preview || returnToPreview.current)) {
+    if (preview && (document.activeElement !== preview || returnToPreview.current || previewOriginal.current)) {
       preview.innerHTML = html;
       void renderMermaid(preview, theme, diagramStyle);
     }
@@ -127,9 +129,57 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     return [markdown(), editorTheme, EditorView.lineWrapping, extendedHighlighting, cursorTracker, shortcuts];
   }, []);
 
+  /** Puts the text back as it was before a hover preview. */
+  function restoreFromPreview(view: EditorView) {
+    const original = previewOriginal.current;
+    if (!original) return null;
+    previewOriginal.current = null;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: original.doc },
+      selection: original.selection,
+      annotations: Transaction.addToHistory.of(false),
+    });
+    return original;
+  }
+
+  /** Shows a command's effect while its menu item is hovered, kept out of undo history; null reverts it. */
+  function previewCommand(command: Command | null) {
+    const view = editorRef.current?.view;
+    if (!view) return;
+    if (!command) {
+      if (restoreFromPreview(view)?.fromPreview) returnToPreview.current = true;
+      return;
+    }
+    let original = restoreFromPreview(view);
+    if (!original) {
+      const preview = previewRef.current;
+      const fromPreview = !!preview && document.activeElement === preview;
+      if (fromPreview) {
+        const range = sourceRangeOf(preview, view.state.doc.toString());
+        if (range) view.dispatch({ selection: EditorSelection.range(range.from, range.to) });
+      }
+      original = { doc: view.state.doc.toString(), selection: view.state.selection, fromPreview };
+    }
+    previewOriginal.current = original;
+    const quiet = {
+      get state() {
+        return view.state;
+      },
+      dispatch: (spec: TransactionSpec) => view.dispatch({ ...spec, annotations: Transaction.addToHistory.of(false) }),
+      focus: () => {},
+    } as unknown as EditorView;
+    command(quiet);
+  }
+
   function run(command: Command) {
     const view = editorRef.current?.view;
     if (!view) return;
+    const previewed = restoreFromPreview(view);
+    if (previewed) {
+      command(view);
+      if (previewed.fromPreview) returnToPreview.current = true;
+      return;
+    }
     const preview = previewRef.current;
     if (preview && document.activeElement === preview) {
       // Carry the preview selection over to the source so the command applies to it.
@@ -145,7 +195,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
 
   return (
     <div className="editor-area">
-      <Toolbar blockLabel={blockTypeOf(cursor.text)} onRun={run}>
+      <Toolbar blockLabel={blockTypeOf(cursor.text)} onRun={run} onPreview={previewCommand}>
         {historyButton}
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button

@@ -11,19 +11,22 @@ interface MenuItem {
   icon?: ReactNode;
   run?: md.Command;
   submenu?: MenuItem[];
+  /** Hovering the item shows its effect before it is chosen. */
+  previewable?: boolean;
 }
 
 /** Binds menu items to the editor, including any submenus. */
-function toActions(items: MenuItem[], onRun: (command: md.Command) => void): MenuAction[] {
-  return items.map(({ run, submenu, ...item }) => ({
+function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPreview?: (command: md.Command | null) => void): MenuAction[] {
+  return items.map(({ run, submenu, previewable, ...item }) => ({
     ...item,
     run: run && (() => onRun(run)),
-    submenu: submenu && toActions(submenu, onRun),
+    preview: previewable && run && onPreview ? () => onPreview(run) : undefined,
+    submenu: submenu && toActions(submenu, onRun, onPreview),
   }));
 }
 
 type Tool =
-  | { title: string; icon: IconName; run: md.Command }
+  | { title: string; icon: IconName; run: md.Command; previewable?: boolean }
   | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' }
   | { title: string; icon: IconName; popover: (pick: (command: md.Command) => void) => ReactNode };
 
@@ -37,14 +40,14 @@ const swatch = (tone: string) => <span className={`swatch tone-${tone}`} />;
 
 const TOOL_GROUPS: Tool[][] = [
   [
-    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold },
-    { title: 'Underline', icon: 'underline', run: md.underline },
-    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic },
+    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold, previewable: true },
+    { title: 'Underline', icon: 'underline', run: md.underline, previewable: true },
+    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic, previewable: true },
     {
       title: 'More formatting',
       items: [
-        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough },
-        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode },
+        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough, previewable: true },
+        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode, previewable: true },
       ],
     },
   ],
@@ -55,7 +58,7 @@ const TOOL_GROUPS: Tool[][] = [
     {
       title: 'Text color',
       icon: 'text-color',
-      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c) })),
+      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c), previewable: true })),
     },
   ],
   [
@@ -99,24 +102,29 @@ const TOOL_GROUPS: Tool[][] = [
 interface ToolbarProps {
   blockLabel: string;
   onRun: (command: md.Command) => void;
+  /** Temporarily applies a command while its menu item is hovered; null puts the text back. */
+  onPreview?: (command: md.Command | null) => void;
   children?: ReactNode;
 }
 
-export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
+export function Toolbar({ blockLabel, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
-  const close = useCallback(() => setOpen(null), []);
+  const close = useCallback(() => {
+    onPreview?.(null);
+    setOpen(null);
+  }, [onPreview]);
 
   const blockTool: Tool = {
     title: 'Text style',
     icon: 'type',
     label: blockLabel,
-    items: md.blockTypes.map((type) => ({ label: type.label, run: md.setBlock(type.prefix) })),
+    items: md.blockTypes.map((type) => ({ label: type.label, run: md.setBlock(type.prefix), previewable: true })),
   };
   const groups = [[blockTool], ...TOOL_GROUPS];
   const openTool = groups.flat().find((tool) => tool.title === open?.title);
 
   function toggleMenu(e: React.MouseEvent, title: string) {
-    if (open?.title === title) return setOpen(null);
+    if (open?.title === title) return close();
     const rect = e.currentTarget.getBoundingClientRect();
     setOpen({ title, x: rect.left, y: rect.bottom + 4 });
   }
@@ -128,7 +136,9 @@ export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
     };
     if ('run' in tool) {
       return (
-        <button key={tool.title} className="tool-btn" title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}>
+        <button key={tool.title} className="tool-btn" title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}
+          onMouseEnter={tool.previewable ? () => onPreview?.(tool.run) : undefined}
+          onMouseLeave={tool.previewable ? () => onPreview?.(null) : undefined}>
           <Icon name={tool.icon} />
         </button>
       );
@@ -165,8 +175,9 @@ export function Toolbar({ blockLabel, onRun, children }: ToolbarProps) {
           x={open.x}
           y={open.y}
           layout={openTool.layout}
-          actions={toActions(openTool.items, onRun)}
+          actions={toActions(openTool.items, onRun, onPreview)}
           onClose={close}
+          onPreviewEnd={() => onPreview?.(null)}
         />
       )}
       {open && openTool && 'popover' in openTool && (

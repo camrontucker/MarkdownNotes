@@ -8,6 +8,8 @@ export interface MenuAction {
   /** Either an action to run, or a submenu that opens to the side on hover. */
   run?: () => void;
   submenu?: MenuAction[];
+  /** Shows the action's effect while hovered; `onPreviewEnd` undoes it. */
+  preview?: () => void;
 }
 
 interface ContextMenuProps {
@@ -17,12 +19,28 @@ interface ContextMenuProps {
   /** Grid shows each action as its label only, e.g. an emoji picker. */
   layout?: 'list' | 'grid';
   onClose: () => void;
+  onPreviewEnd?: () => void;
 }
 
-function MenuItems({ actions, layout, onClose }: { actions: MenuAction[]; layout: 'list' | 'grid'; onClose: () => void }) {
+interface MenuItemsProps {
+  actions: MenuAction[];
+  layout: 'list' | 'grid';
+  onClose: () => void;
+  onPreviewEnd?: () => void;
+}
+
+function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   return actions.map((action) => (
-    <div key={action.label} className="menu-entry" onMouseEnter={() => setOpenSubmenu(action.submenu ? action.label : null)}>
+    <div
+      key={action.label}
+      className="menu-entry"
+      onMouseEnter={() => {
+        setOpenSubmenu(action.submenu ? action.label : null);
+        action.preview?.();
+      }}
+      onMouseLeave={() => action.preview && onPreviewEnd?.()}
+    >
       <button
         className={`${action.danger ? 'danger' : ''} ${openSubmenu === action.label ? 'open' : ''}`}
         onClick={() => {
@@ -37,17 +55,17 @@ function MenuItems({ actions, layout, onClose }: { actions: MenuAction[]; layout
       </button>
       {action.submenu && openSubmenu === action.label && (
         <div className="context-menu list submenu">
-          <MenuItems actions={action.submenu} layout="list" onClose={onClose} />
+          <MenuItems actions={action.submenu} layout="list" onClose={onClose} onPreviewEnd={onPreviewEnd} />
         </div>
       )}
     </div>
   ));
 }
 
-export function ContextMenu({ x, y, actions, layout = 'list', onClose }: ContextMenuProps) {
+export function ContextMenu({ x, y, actions, layout = 'list', onClose, onPreviewEnd }: ContextMenuProps) {
   return (
     <Popover x={x} y={y} className={`context-menu ${layout}`} onClose={onClose}>
-      <MenuItems actions={actions} layout={layout} onClose={onClose} />
+      <MenuItems actions={actions} layout={layout} onClose={onClose} onPreviewEnd={onPreviewEnd} />
     </Popover>
   );
 }
