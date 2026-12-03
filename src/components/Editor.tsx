@@ -8,11 +8,12 @@ import { listTypeOf, marksInPreview, marksInSource, type Mark } from '../activeM
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
-import { renderMermaid, type DiagramStyle } from '../mermaidRender';
+import { mermaidSource, renderMermaid, type DiagramStyle } from '../mermaidRender';
 import { handleEnter } from '../previewKeys';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
 import { useStoredBoolean, useStoredNumber } from '../storage';
 import type { Theme } from '../useTheme';
+import { CopyButton, type CopyData } from './CopyButton';
 import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
 import { TableTools } from './TableTools';
@@ -44,6 +45,20 @@ const editorTheme = EditorView.theme({
 /** Ctrl/Cmd + key shortcuts, shared by the editor and the preview. */
 const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
+/** Preview blocks that get their own copy button. */
+const COPYABLE_BLOCKS = 'pre, blockquote, .md-panel, table, .md-expand';
+
+/** What a block's copy button copies: code and diagrams as their source, the rest as text plus formatting. */
+function blockCopyData(el: HTMLElement): CopyData {
+  if (el.matches('.md-mermaid')) return { text: mermaidSource(el) };
+  if (el.matches('pre')) return { text: el.textContent ?? '' };
+  if (el.matches('table')) {
+    const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => (c as HTMLElement).innerText.trim()).join('\t'));
+    return { text: rows.join('\n'), html: el.outerHTML };
+  }
+  return { text: el.innerText.trim(), html: el.outerHTML };
+}
+
 export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, reveal }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
@@ -51,6 +66,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const [marks, setMarks] = useState<Set<Mark>>(() => new Set());
+  const [hoveredBlock, setHoveredBlock] = useState<{ el: HTMLElement; top: number; right: number } | null>(null);
   const [hoveredCell, setHoveredCell] = useState<HTMLTableCellElement | null>(null);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -64,6 +80,19 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
 
   function syncFromPreview() {
     if (previewRef.current) onChange(htmlToMarkdown(previewRef.current));
+  }
+
+  /** Tracks the copyable block under the pointer, positioned in the scrolling preview pane. */
+  function trackHoveredBlock(e: React.MouseEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement;
+    if (target.closest('.copy-btn')) return;
+    const el = target.closest<HTMLElement>('.md-mermaid') ?? target.closest<HTMLElement>(COPYABLE_BLOCKS);
+    if (!el || !previewRef.current?.contains(el)) return setHoveredBlock(null);
+    if (el === hoveredBlock?.el) return;
+    const pane = e.currentTarget;
+    const paneRect = pane.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    setHoveredBlock({ el, top: rect.top - paneRect.top + pane.scrollTop + 4, right: paneRect.left + pane.clientWidth - rect.right - pane.scrollLeft + 4 });
   }
 
   // Keep the current cell while the pointer is in the margin around its table, where the + buttons sit.
@@ -264,6 +293,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       </Toolbar>
       <div className="editor-panes">
         <div className="editor-pane" hidden={!editorVisible}>
+          <CopyButton className="pane-copy" title="Copy markdown" data={() => ({ text: editorRef.current?.view?.state.doc.toString() ?? content })} />
           <div className="editor-scroll">
             <CodeMirror
               ref={editorRef}
@@ -289,9 +319,22 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
             <div
               className="preview-pane"
               style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}
-              onMouseMove={trackHoveredCell}
-              onMouseLeave={() => setHoveredCell(null)}
+              onMouseMove={(e) => {
+                trackHoveredCell(e);
+                trackHoveredBlock(e);
+              }}
+              onMouseLeave={() => {
+                setHoveredCell(null);
+                setHoveredBlock(null);
+              }}
             >
+              <div className="pane-copy-anchor">
+                <CopyButton
+                  className="pane-copy"
+                  title="Copy preview"
+                  data={() => ({ text: previewRef.current?.innerText ?? '', html: previewRef.current?.innerHTML })}
+                />
+              </div>
               <div
                 ref={previewRef}
                 className="markdown-preview"
@@ -317,6 +360,12 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   e.preventDefault();
                   run(command);
                 }}
+              />
+              <CopyButton
+                className="block-copy"
+                title="Copy block"
+                style={hoveredBlock ? { top: hoveredBlock.top, right: hoveredBlock.right } : { display: 'none' }}
+                data={() => (hoveredBlock ? blockCopyData(hoveredBlock.el) : { text: '' })}
               />
               {hoveredCell && <TableTools cell={hoveredCell} onEdit={syncFromPreview} />}
             </div>

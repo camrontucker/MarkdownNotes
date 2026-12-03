@@ -1308,3 +1308,57 @@ body.resizing {
   color: var(--accent);
 }
 
+
+/* Copy buttons: whole panes and single preview blocks, shown on hover in the top-right corner. */
+.copy-btn {
+  position: absolute;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.copy-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+.copy-btn:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.copy-btn.copied {
+  color: var(--accent);
+  opacity: 1;
+}
+.editor-pane {
+  position: relative;
+}
+.editor-pane > .pane-copy {
+  top: 8px;
+  right: 18px;
+}
+.editor-pane:hover > .pane-copy,
+.preview-pane:hover .pane-copy,
+.block-copy {
+  opacity: 1;
+}
+/* Sticks to the top of the scrolling preview so its button stays in the corner. */
+.pane-copy-anchor {
+  position: sticky;
+  top: -8px;
+  height: 0;
+  z-index: 3;
+}
+.pane-copy-anchor > .pane-copy {
+  right: -16px;
+  top: -8px;
+}
