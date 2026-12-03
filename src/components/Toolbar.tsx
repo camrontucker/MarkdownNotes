@@ -12,21 +12,21 @@ interface MenuItem {
   run?: md.Command;
   submenu?: MenuItem[];
   /** Hovering the item shows its effect before it is chosen. */
-  previewable?: boolean;
+  previewable?: boolean | 'selection';
 }
 
 /** Binds menu items to the editor, including any submenus. */
-function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPreview?: (command: md.Command | null) => void): MenuAction[] {
+function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPreview?: (command: md.Command | null, needsSelection?: boolean) => void): MenuAction[] {
   return items.map(({ run, submenu, previewable, ...item }) => ({
     ...item,
     run: run && (() => onRun(run)),
-    preview: previewable && run && onPreview ? () => onPreview(run) : undefined,
+    preview: previewable && run && onPreview ? () => onPreview(run, previewable === 'selection') : undefined,
     submenu: submenu && toActions(submenu, onRun, onPreview),
   }));
 }
 
 type Tool =
-  | { title: string; icon: IconName; run: md.Command; previewable?: boolean }
+  | { title: string; icon: IconName; run: md.Command; previewable?: boolean | 'selection' }
   | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid' }
   | { title: string; icon: IconName; popover: (pick: (command: md.Command) => void) => ReactNode };
 
@@ -40,14 +40,14 @@ const swatch = (tone: string) => <span className={`swatch tone-${tone}`} />;
 
 const TOOL_GROUPS: Tool[][] = [
   [
-    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold, previewable: true },
-    { title: 'Underline', icon: 'underline', run: md.underline, previewable: true },
-    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic, previewable: true },
+    { title: 'Bold (Ctrl+B)', icon: 'bold', run: md.bold, previewable: 'selection' },
+    { title: 'Underline', icon: 'underline', run: md.underline, previewable: 'selection' },
+    { title: 'Italic (Ctrl+I)', icon: 'italic', run: md.italic, previewable: 'selection' },
     {
       title: 'More formatting',
       items: [
-        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough, previewable: true },
-        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode, previewable: true },
+        { label: 'Strikethrough', icon: <Icon name="strikethrough" />, run: md.strikethrough, previewable: 'selection' },
+        { label: 'Inline code', icon: <Icon name="code" />, run: md.inlineCode, previewable: 'selection' },
       ],
     },
   ],
@@ -58,7 +58,7 @@ const TOOL_GROUPS: Tool[][] = [
     {
       title: 'Text color',
       icon: 'text-color',
-      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c), previewable: true })),
+      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c), previewable: 'selection' })),
     },
   ],
   [
@@ -103,7 +103,7 @@ interface ToolbarProps {
   blockLabel: string;
   onRun: (command: md.Command) => void;
   /** Temporarily applies a command while its menu item is hovered; null puts the text back. */
-  onPreview?: (command: md.Command | null) => void;
+  onPreview?: (command: md.Command | null, needsSelection?: boolean) => void;
   children?: ReactNode;
 }
 
@@ -137,7 +137,7 @@ export function Toolbar({ blockLabel, onRun, onPreview, children }: ToolbarProps
     if ('run' in tool) {
       return (
         <button key={tool.title} className="tool-btn" title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}
-          onMouseEnter={tool.previewable ? () => onPreview?.(tool.run) : undefined}
+          onMouseEnter={tool.previewable ? () => onPreview?.(tool.run, tool.previewable === 'selection') : undefined}
           onMouseLeave={tool.previewable ? () => onPreview?.(null) : undefined}>
           <Icon name={tool.icon} />
         </button>

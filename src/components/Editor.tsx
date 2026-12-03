@@ -143,9 +143,15 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   }
 
   /** Shows a command's effect while its menu item is hovered, kept out of undo history; null reverts it. */
-  function previewCommand(command: Command | null) {
+  function previewCommand(command: Command | null, needsSelection = false) {
     const view = editorRef.current?.view;
     if (!view) return;
+    // Inline formatting with nothing selected would only show empty markers.
+    if (command && needsSelection && !previewOriginal.current) {
+      const inPreview = document.activeElement === previewRef.current;
+      const empty = inPreview ? (window.getSelection()?.isCollapsed ?? true) : view.state.selection.main.empty;
+      if (empty) return;
+    }
     if (!command) {
       if (restoreFromPreview(view)?.fromPreview) returnToPreview.current = true;
       return;
