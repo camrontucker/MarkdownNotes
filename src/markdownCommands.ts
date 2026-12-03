@@ -96,7 +96,34 @@ export const image = inline('![$](https://)', 'image description');
 export const mention = inline('@[$]', 'Name');
 export const emoji = (char: string) => inline(char);
 export const status = (color: string) => inline(`:status[$]{${color}}`, 'STATUS');
-export const textColor = (color: string) => inline(`:color[$]{${color}}`, 'text');
+/** Colors the selection; text that already has a color (selected inside it, or the whole `:color[…]{…}`) just changes color. */
+export const textColor =
+  (color: string): Command =>
+  (view) =>
+    apply(
+      view,
+      view.state.changeByRange((range) => {
+        const line = view.state.doc.lineAt(range.from);
+        for (const m of line.text.matchAll(/:color\[([^\]]*)\]\{(\w+)\}/g)) {
+          const start = line.from + m.index!;
+          const textFrom = start + ':color['.length;
+          const textTo = textFrom + m[1].length;
+          const end = start + m[0].length;
+          const inside = range.from >= textFrom && range.to <= textTo;
+          const whole = range.from === start && range.to === end;
+          if (!inside && !whole) continue;
+          const nameFrom = textTo + 2;
+          return {
+            changes: { from: nameFrom, to: nameFrom + m[2].length, insert: color },
+            range: EditorSelection.range(textFrom, textTo),
+          };
+        }
+        const text = view.state.sliceDoc(range.from, range.to) || 'text';
+        const insert = `:color[${text}]{${color}}`;
+        const from = range.from + ':color['.length;
+        return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.range(from, from + text.length) };
+      })
+    );
 export const date: Command = (view) => inline(new Date().toLocaleDateString(undefined, { dateStyle: 'medium' }))(view);
 
 export const bulletList = togglePrefix('- ', LIST);
