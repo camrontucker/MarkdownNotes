@@ -1447,6 +1447,8 @@ body.resizing {
   /* Tighter phone spacing: less padding around the note, smaller heading gaps and editor text. */
   .preview-pane { padding: 6px 14px 10px; }
   .markdown-preview > :first-child { margin-top: 0; }
+  /* No outline indent on phones: everything lines up on the left edge. */
+  .markdown-preview > :is(h1, h2, h3, h4, h5, h6) ~ :not(h1, h2, h3, h4, h5, h6) { margin-left: 0; }
   .editor-toolbar { padding: 2px 6px; }
   .tool-btn { height: 30px; }
   .markdown-preview h1, .markdown-preview h2, .markdown-preview h3 { margin-top: 0.9em; margin-bottom: 0.4em; }
