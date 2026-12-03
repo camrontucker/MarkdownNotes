@@ -1084,16 +1084,16 @@ body.resizing {
 }
 .font-select-list button:hover { background: var(--bg-hover); }
 .font-select-list button.selected { background: var(--bg-active); }
+.settings-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.settings-heading h3 { margin: 0; }
 .settings-reset {
-  margin-top: 10px;
-  align-self: flex-start;
-  padding: 5px 12px;
+  padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   cursor: pointer;
 }
 .settings-reset:hover { background: var(--bg-hover); }

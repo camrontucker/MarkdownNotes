@@ -54,7 +54,12 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
         <StorageSettings sync={sync} />
 
         <section className="settings-section">
-          <h3>Appearance</h3>
+          <div className="settings-heading">
+            <h3>Appearance</h3>
+            <button className="settings-reset" onClick={reset}>
+              Reset to defaults
+            </button>
+          </div>
           <div className="settings-row">
             <span>Theme</span>
             <div className="segmented">
@@ -101,9 +106,6 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             />
             <output>{lineHeight.toFixed(2)}</output>
           </label>
-          <button className="settings-reset" onClick={reset}>
-            Reset to defaults
-          </button>
         </section>
       </aside>
     </>
