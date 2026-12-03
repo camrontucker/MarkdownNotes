@@ -1005,6 +1005,7 @@ body.resizing {
   border-bottom: 1px solid var(--border);
 }
 .settings-header h2 { margin: 0; font-size: 16px; }
+.settings-header .trash-empty { margin-left: auto; margin-right: 8px; }
 .settings-section { padding: 14px 16px; border-bottom: 1px solid var(--border-soft); }
 .settings-section h3 {
   margin: 0 0 10px;

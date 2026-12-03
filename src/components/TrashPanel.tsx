@@ -59,6 +59,7 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
   const [items, setItems] = useState<BinItem[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmForget, setConfirmForget] = useState<BinItem | null>(null);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -93,10 +94,10 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
   }, [deleted, notes, binFolders]);
 
   useEffect(() => {
-    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && !confirmForget && onClose();
+    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && !confirmForget && !confirmEmpty && onClose();
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onClose, confirmForget]);
+  }, [onClose, confirmForget, confirmEmpty]);
 
   const selected = items?.find((d) => d.id === selectedId) ?? null;
 
@@ -116,6 +117,15 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
     setConfirmForget(null);
   }
 
+  /** Deletes everything in the bin forever. */
+  async function emptyBin() {
+    const all = items ?? [];
+    await Promise.all(all.flatMap((item) => (item.kind === 'note' ? [item.id] : item.notes.map((n) => n.id))).map((id) => deleteHistory(id)));
+    for (const item of all) if (item.kind === 'folder') onForgetFolder(item.entry);
+    setItems([]);
+    setConfirmEmpty(false);
+  }
+
   const nameOf = (item: BinItem) => (item.kind === 'note' ? titleOf(item.last.content) : item.entry.folders[0].name);
 
   return (
@@ -124,6 +134,12 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
       <aside className="settings-panel history-panel" aria-label="Recycle bin">
         <header className="settings-header">
           <h2>Recycle bin</h2>
+          {!!items?.length && (
+            <button className="trash-forget trash-empty" onClick={() => setConfirmEmpty(true)}>
+              <Icon name="trash" />
+              Empty bin
+            </button>
+          )}
           <button className="square-btn" title="Close" onClick={onClose}>
             <Icon name="x" />
           </button>
@@ -182,6 +198,15 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
           confirmLabel="Delete forever"
           onConfirm={() => void forget(confirmForget)}
           onCancel={() => setConfirmForget(null)}
+        />
+      )}
+      {confirmEmpty && items && (
+        <ConfirmDialog
+          message={`Empty the recycle bin?`}
+          detail={`All ${items.length} item${items.length === 1 ? '' : 's'} and their version history are removed from this browser. This can't be undone.`}
+          confirmLabel="Empty bin"
+          onConfirm={() => void emptyBin()}
+          onCancel={() => setConfirmEmpty(false)}
         />
       )}
     </>
