@@ -713,6 +713,11 @@ body.resizing {
   margin-top: 1.2em;
 }
 
+/* Content under a heading sits slightly in from it, so headings stand out like an outline. */
+.markdown-preview > :is(h1, h2, h3, h4, h5, h6) ~ :not(h1, h2, h3, h4, h5, h6) {
+  margin-left: 14px;
+}
+
 .markdown-preview code {
   background: var(--code-bg);
   padding: 2px 4px;
