@@ -18,12 +18,18 @@ interface MenuItem {
 }
 
 /** Binds menu items to the editor, including any submenus. */
-function toActions(items: MenuItem[], onRun: (command: md.Command) => void, onPreview?: (command: md.Command | null, needsSelection?: boolean) => void): MenuAction[] {
-  return items.map(({ run, submenu, previewable, mark: _mark, ...item }) => ({
+function toActions(
+  items: MenuItem[],
+  onRun: (command: md.Command) => void,
+  onPreview?: (command: md.Command | null, needsSelection?: boolean) => void,
+  activeMarks?: Set<Mark>,
+): MenuAction[] {
+  return items.map(({ run, submenu, previewable, mark, ...item }) => ({
     ...item,
+    active: !!mark && !!activeMarks?.has(mark),
     run: run && (() => onRun(run)),
     preview: previewable && run && onPreview ? () => onPreview(run, previewable === 'selection') : undefined,
-    submenu: submenu && toActions(submenu, onRun, onPreview),
+    submenu: submenu && toActions(submenu, onRun, onPreview, activeMarks),
   }));
 }
 
@@ -61,7 +67,7 @@ const TOOL_GROUPS: Tool[][] = [
       title: 'Text color',
       icon: 'text-color',
       mark: 'color',
-      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c), previewable: 'selection' })),
+      items: COLORS.map((c) => ({ label: capitalize(c), icon: swatch(c), run: md.textColor(c), mark: `color:${c}` as Mark, previewable: 'selection' })),
     },
   ],
   [
@@ -183,7 +189,7 @@ export function Toolbar({ blockLabel, activeMarks, onRun, onPreview, children }:
           x={open.x}
           y={open.y}
           layout={openTool.layout}
-          actions={toActions(openTool.items, onRun, onPreview)}
+          actions={toActions(openTool.items, onRun, onPreview, activeMarks)}
           onClose={close}
           onPreviewEnd={() => onPreview?.(null)}
         />

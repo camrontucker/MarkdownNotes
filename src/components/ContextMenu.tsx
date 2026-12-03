@@ -10,6 +10,8 @@ export interface MenuAction {
   submenu?: MenuAction[];
   /** Shows the action's effect while hovered; `onPreviewEnd` undoes it. */
   preview?: () => void;
+  /** Marks the item as the current choice, e.g. the color at the caret. */
+  active?: boolean;
 }
 
 interface ContextMenuProps {
@@ -42,7 +44,7 @@ function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
       onMouseLeave={() => action.preview && onPreviewEnd?.()}
     >
       <button
-        className={`${action.danger ? 'danger' : ''} ${openSubmenu === action.label ? 'open' : ''}`}
+        className={`${action.danger ? 'danger' : ''} ${openSubmenu === action.label ? 'open' : ''} ${action.active ? 'active' : ''}`}
         onClick={() => {
           if (action.submenu) return setOpenSubmenu(action.label);
           action.run?.();
@@ -51,6 +53,7 @@ function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
       >
         {layout === 'list' && <span className="menu-icon">{action.icon}</span>}
         {action.label}
+        {action.active && <span className="menu-check">✓</span>}
         {action.submenu && <span className="submenu-arrow">›</span>}
       </button>
       {action.submenu && openSubmenu === action.label && (

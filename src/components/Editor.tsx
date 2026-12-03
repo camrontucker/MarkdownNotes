@@ -142,7 +142,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       const pos = update.state.selection.main.head;
       const line = update.state.doc.lineAt(pos);
       setCursor({ line: line.number, column: pos - line.from + 1, text: line.text });
-      setMarks(marksInSource(update.state));
+      // A hover preview shouldn't move the toolbar's idea of the current formatting.
+      if (!previewOriginal.current) setMarks(marksInSource(update.state));
     });
     const shortcuts = Prec.high(keymap.of(Object.entries(SHORTCUTS).map(([key, run]) => ({ key: `Mod-${key}`, run: (view: EditorView) => (run(view), true) }))));
     return [markdown(), editorTheme, EditorView.lineWrapping, extendedHighlighting, cursorTracker, shortcuts];

@@ -1297,3 +1297,14 @@ body.resizing {
   color: var(--tone);
 }
 
+
+.context-menu button.active {
+  background: var(--bg-active);
+  font-weight: 600;
+}
+
+.menu-check {
+  margin-left: auto;
+  color: var(--accent);
+}
+
