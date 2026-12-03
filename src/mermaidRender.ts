@@ -41,7 +41,8 @@ function appColors() {
     secondaryColor: v('--bg-sidebar'),
     tertiaryColor: v('--bg-active'),
     primaryTextColor: v('--text'),
-    primaryBorderColor: v('--border'),
+    // --border is too faint against the box fill; the faint text color gives a clear but quiet outline.
+    primaryBorderColor: v('--text-faint'),
     lineColor: v('--text-muted'),
   };
 }
