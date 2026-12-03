@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DIAGRAM_STYLES } from '../mermaidRender';
 import { fontByName, installedFonts, type FontKind } from '../previewFonts';
 import type { Sync } from '../useSync';
 import type { Settings } from '../useSettings';
@@ -53,6 +54,20 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
                 <button key={t} className={theme === t ? 'selected' : ''} onClick={() => theme !== t && toggleTheme()}>
                   <Icon name={t === 'light' ? 'sun' : 'moon'} />
                   {t === 'light' ? 'Light' : 'Dark'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="settings-row">
+            <span>Diagrams</span>
+            <div className="segmented">
+              {DIAGRAM_STYLES.map((s) => (
+                <button
+                  key={s.id}
+                  className={settings.diagramStyle === s.id ? 'selected' : ''}
+                  onClick={() => settings.setDiagramStyle(s.id)}
+                >
+                  {s.label}
                 </button>
               ))}
             </div>

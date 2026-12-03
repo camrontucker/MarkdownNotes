@@ -276,6 +276,7 @@ function App() {
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
           theme={settings.theme}
+          diagramStyle={settings.diagramStyle}
           reveal={reveal}
           settingsButton={<SettingsButton settings={settings} sync={sync} />}
           historyButton={

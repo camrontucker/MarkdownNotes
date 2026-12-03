@@ -3,7 +3,30 @@ import type { Theme } from './useTheme';
 type Mermaid = typeof import('mermaid').default;
 
 let loading: Promise<Mermaid> | null = null;
-let configuredTheme: Theme | null = null;
+/** How diagrams are colored; each has a light and a dark variant that follows the app theme. */
+export const DIAGRAM_STYLES = [
+  { id: 'app', label: 'Match app' },
+  { id: 'neo', label: 'Neo' },
+  { id: 'redux', label: 'Redux' },
+  { id: 'classic', label: 'Classic' },
+] as const;
+export type DiagramStyle = (typeof DIAGRAM_STYLES)[number]['id'];
+
+function configFor(style: DiagramStyle, theme: Theme) {
+  const dark = theme === 'dark';
+  switch (style) {
+    case 'neo':
+      return { theme: dark ? 'neo-dark' : 'neo', look: 'neo' } as const;
+    case 'redux':
+      return { theme: dark ? 'redux-dark' : 'redux' } as const;
+    case 'classic':
+      return { theme: dark ? 'dark' : 'default' } as const;
+    default:
+      return { theme: dark ? 'dark' : 'default', themeVariables: appColors() } as const;
+  }
+}
+
+let configured: string | null = null;
 let counter = 0;
 /** Rendered SVG by theme + source, so re-rendering the preview while typing doesn't flicker. */
 const cache = new Map<string, string>();
@@ -55,26 +78,28 @@ function appColors() {
 export const mermaidSource = (block: HTMLElement) => decodeURIComponent(block.dataset.source ?? '');
 
 /** Draws every `.md-mermaid` block inside `root`. */
-export async function renderMermaid(root: HTMLElement, theme: Theme) {
+export async function renderMermaid(root: HTMLElement, theme: Theme, style: DiagramStyle = 'app') {
+  const look = `${style}/${theme}`;
   const blocks = [...root.querySelectorAll<HTMLElement>('.md-mermaid')];
   if (blocks.length === 0) return;
 
   // Fill in what's cached right away; only new or changed diagrams wait for mermaid.
   const pending = blocks.filter((block) => {
-    const svg = cache.get(`${theme}\n${mermaidSource(block)}`);
+    const svg = cache.get(`${look}\n${mermaidSource(block)}`);
     if (svg) block.innerHTML = svg;
     return !svg;
   });
   if (pending.length === 0) return;
 
   const mermaid = await load();
-  if (configuredTheme !== theme) {
-    mermaid.initialize({ startOnLoad: false, theme: theme === 'dark' ? 'dark' : 'default', securityLevel: 'strict', themeVariables: appColors() });
-    configuredTheme = theme;
+  if (configured !== look) {
+    // `look: 'classic'` first, so switching away from Neo doesn't keep its look.
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', look: 'classic', ...configFor(style, theme) });
+    configured = look;
   }
   for (const block of pending) {
     const source = mermaidSource(block);
-    const key = `${theme}\n${source}`;
+    const key = `${look}\n${source}`;
     try {
       const { svg } = await mermaid.render(`mermaid-${++counter}`, source);
       cache.set(key, svg);

@@ -7,7 +7,7 @@ import { extendedHighlighting } from '../editorHighlighting';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
-import { renderMermaid } from '../mermaidRender';
+import { renderMermaid, type DiagramStyle } from '../mermaidRender';
 import { handleEnter } from '../previewKeys';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
 import { useStoredBoolean, useStoredNumber } from '../storage';
@@ -21,6 +21,7 @@ interface EditorProps {
   content: string;
   onChange: (content: string) => void;
   theme: Theme;
+  diagramStyle: DiagramStyle;
   settingsButton: React.ReactNode;
   historyButton: React.ReactNode;
   /** Selects and scrolls to this text (case-insensitive), e.g. a search match. */
@@ -42,7 +43,7 @@ const editorTheme = EditorView.theme({
 /** Ctrl/Cmd + key shortcuts, shared by the editor and the preview. */
 const SHORTCUTS: Record<string, Command> = { b: bold, i: italic };
 
-export function Editor({ content, onChange, theme, settingsButton, historyButton, reveal }: EditorProps) {
+export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, reveal }: EditorProps) {
   const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -76,7 +77,7 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
     const preview = previewRef.current;
     if (preview && (document.activeElement !== preview || returnToPreview.current)) {
       preview.innerHTML = html;
-      void renderMermaid(preview, theme);
+      void renderMermaid(preview, theme, diagramStyle);
     }
     // After a toolbar command started from the preview, hand the caret back to it.
     const view = editorRef.current?.view;
@@ -86,7 +87,7 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
       preview.focus();
       selectInPreview(preview, view.state.doc.toString(), from, to);
     }
-  }, [html, previewVisible, theme]);
+  }, [html, previewVisible, theme, diagramStyle]);
 
   const latestContent = useRef(content);
   useEffect(() => {
@@ -204,7 +205,7 @@ export function Editor({ content, onChange, theme, settingsButton, historyButton
                 onBlur={() => {
                   if (!previewRef.current) return;
                   previewRef.current.innerHTML = html;
-                  void renderMermaid(previewRef.current, theme);
+                  void renderMermaid(previewRef.current, theme, diagramStyle);
                 }}
                 onInput={syncFromPreview}
                 onKeyDown={(e) => {
