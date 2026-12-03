@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudProvider, type CloudId } from './sync/cloudProviders';
 import { folderSupported, forgetFolder, pickFolder, resumeFolder, savedFolder } from './sync/folderTarget';
 import { FILE_NAME, NeedsSignIn, type SyncTarget } from './sync/target';
+import { loadTokens } from './sync/tokens';
 import { mergeData, sameData } from './syncMerge';
 import type { NotesData } from './useNotesStore';
 import type { Folder, Note, Tombstones } from './types';
@@ -14,6 +15,7 @@ import type { Folder, Note, Tombstones } from './types';
 
 const POLL_MS = 15_000;
 const SAVE_DELAY_MS = 1_000;
+const EXPIRY_WARNING_MS = 5 * 60_000;
 /** Which storage is chosen: 'folder' or a cloud provider id. */
 const KIND_KEY = 'mdnotes.sync.kind';
 
@@ -143,6 +145,19 @@ export function useSync(store: Store) {
     };
   }, [ready, target, syncNow]);
 
+  // A sign-in that can't renew itself (Google's) is about to run out: say so while there's time to renew it.
+  const [expiresSoon, setExpiresSoon] = useState(false);
+  useEffect(() => {
+    if (!kind || kind === 'folder' || status.state === 'off' || status.state === 'needs-permission') return setExpiresSoon(false);
+    const check = () => {
+      const tokens = loadTokens(kind);
+      setExpiresSoon(!!tokens && !tokens.refresh && tokens.expiresAt - Date.now() < EXPIRY_WARNING_MS);
+    };
+    check();
+    const timer = setInterval(check, 30_000);
+    return () => clearInterval(timer);
+  }, [kind, status.state]);
+
   const fail = (err: unknown) => {
     if ((err as Error).name !== 'AbortError') setStatus({ state: 'error', place: placeOf(kind), message: (err as Error).message });
   };
@@ -185,7 +200,7 @@ export function useSync(store: Store) {
     setStatus({ state: 'off' });
   }
 
-  return { status, kind, fileName: FILE_NAME, folderSupported: folderSupported(), connect, resume, disconnect, syncNow };
+  return { status, kind, expiresSoon, fileName: FILE_NAME, folderSupported: folderSupported(), connect, resume, disconnect, syncNow };
 }
 
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

@@ -137,6 +137,7 @@ const onedrive: CloudProvider = {
 // ── Google Drive: "Markdown Notes/notes.json"; the app can only see files it created ──────
 // Browser sign-in gets no refresh token, so after about an hour the user clicks to sign in again.
 const GOOGLE_FILE_KEY = 'mdnotes.cloud.google.fileId';
+const GOOGLE_ACCOUNT_KEY = 'mdnotes.cloud.google.account';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const google: CloudProvider = {
@@ -146,14 +147,29 @@ const google: CloudProvider = {
   configured: () => !!clientId('google'),
   async signIn() {
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    const params = { client_id: clientId('google'), redirect_uri: redirectUri(), response_type: 'token', scope: 'https://www.googleapis.com/auth/drive.file', include_granted_scopes: 'true' };
+    const account = localStorage.getItem(GOOGLE_ACCOUNT_KEY);
+    const params: Record<string, string> = {
+      client_id: clientId('google'),
+      redirect_uri: redirectUri(),
+      response_type: 'token',
+      scope: 'https://www.googleapis.com/auth/drive.file email',
+      include_granted_scopes: 'true',
+      // Naming the account lets Google skip the account chooser when signing in again.
+      ...(account ? { login_hint: account } : {}),
+    };
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
     const returned = await signInPopup(url);
-    saveTokens('google', { access_token: returned.get('access_token') ?? '', expires_in: Number(returned.get('expires_in') ?? 3600) });
+    const access = returned.get('access_token') ?? '';
+    saveTokens('google', { access_token: access, expires_in: Number(returned.get('expires_in') ?? 3600) });
+    const info = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${access}` } })
+      .then((r) => (r.ok ? (r.json() as Promise<{ email?: string }>) : null))
+      .catch(() => null);
+    if (info?.email) localStorage.setItem(GOOGLE_ACCOUNT_KEY, info.email);
   },
   signOut() {
     forgetTokens('google');
     localStorage.removeItem(GOOGLE_FILE_KEY);
+    localStorage.removeItem(GOOGLE_ACCOUNT_KEY);
   },
   target() {
     const api = authorizedFetch('google', null);

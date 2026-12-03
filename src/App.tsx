@@ -7,6 +7,7 @@ import { Sidebar } from './components/Sidebar';
 import { SettingsButton } from './components/Settings';
 import { TrashPanel } from './components/TrashPanel';
 import { SyncStatusBar } from './components/SyncStatus';
+import { SyncBanner } from './components/SyncBanner';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { titleOf, withTitle } from './noteText';
 import { useStoredList, useStoredNumber } from './storage';
@@ -184,6 +185,7 @@ function App() {
 
   return (
     <div className="app">
+      <SyncBanner sync={sync} />
       <Sidebar
         notes={notes}
         folders={folders}

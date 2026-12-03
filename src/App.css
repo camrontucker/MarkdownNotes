@@ -1137,6 +1137,52 @@ body.resizing {
   flex-shrink: 0;
 }
 .sync-status:hover { background: var(--bg-hover); }
+.sync-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 8px 8px 8px 14px;
+  border: 1px solid #e2a03f;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+.sync-banner.stopped { border-color: #e2a03f; background: color-mix(in srgb, #e2a03f 12%, var(--bg)); }
+.sync-banner-text { flex: 1; line-height: 1.4; }
+.sync-banner-action {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sync-banner-action:hover { filter: brightness(1.1); }
+.sync-banner-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.sync-banner-close:hover { background: var(--bg-hover); color: var(--text); }
+.sync-banner-close .icon { width: 14px; height: 14px; }
 .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #22a06b; flex-shrink: 0; }
 .sync-status.warn { color: var(--text); font-weight: 600; }
 .sync-status.warn .sync-dot { background: #e2a03f; }
