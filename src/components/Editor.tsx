@@ -55,6 +55,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const returnToPreview = useRef(false);
+  // Bumped to hand the caret back to the preview even when the rendered HTML hasn't changed.
+  const [returnTick, setReturnTick] = useState(0);
   /** The text and selection from before a hovered menu item was previewed. */
   const previewOriginal = useRef<{ doc: string; selection: EditorSelection; fromPreview: boolean } | null>(null);
 
@@ -91,7 +93,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       preview.focus();
       selectInPreview(preview, view.state.doc.toString(), from, to);
     }
-  }, [html, previewVisible, theme, diagramStyle]);
+  }, [html, previewVisible, theme, diagramStyle, returnTick]);
 
   // Keep the toolbar's text style in step with the caret while editing in the preview.
   useEffect(() => {
@@ -173,7 +175,10 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       if (empty) return;
     }
     if (!command) {
-      if (restoreFromPreview(view)?.fromPreview) returnToPreview.current = true;
+      if (restoreFromPreview(view)?.fromPreview) {
+        returnToPreview.current = true;
+        setReturnTick((n) => n + 1);
+      }
       return;
     }
     let original = restoreFromPreview(view);
@@ -203,7 +208,10 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     const previewed = restoreFromPreview(view);
     if (previewed) {
       command(view);
-      if (previewed.fromPreview) returnToPreview.current = true;
+      if (previewed.fromPreview) {
+        returnToPreview.current = true;
+        setReturnTick((n) => n + 1);
+      }
       return;
     }
     const preview = previewRef.current;
