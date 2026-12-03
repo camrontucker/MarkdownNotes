@@ -11,7 +11,8 @@ import { htmlToMarkdown } from '../markdownSerialize';
 import { mermaidSource, renderMermaid, type DiagramStyle } from '../mermaidRender';
 import { handleEnter } from '../previewKeys';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
-import { useStoredBoolean, useStoredNumber } from '../storage';
+import { useStoredBoolean, useStoredNumber, useStoredString } from '../storage';
+import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
 import { CopyButton, type CopyData } from './CopyButton';
 import { Icon } from './Icon';
@@ -60,9 +61,16 @@ function blockCopyData(el: HTMLElement): CopyData {
 }
 
 export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, reveal }: EditorProps) {
-  const [previewVisible, setPreviewVisible] = useStoredBoolean('mdnotes.previewVisible', true);
+  const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
-  const [editorVisible, setEditorVisible] = useStoredBoolean('mdnotes.editorVisible', true);
+  const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
+  // Phones have room for one pane; the two view buttons switch between them.
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const [mobilePane, setMobilePane] = useStoredString('mdnotes.mobilePane', 'preview');
+  const editorVisible = mobile ? mobilePane === 'editor' : showEditor;
+  const previewVisible = mobile ? mobilePane !== 'editor' : showPreview;
+  const toggleEditor = () => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v));
+  const togglePreview = () => (mobile ? setMobilePane('preview') : setShowPreview((v) => !v));
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const [marks, setMarks] = useState<Set<Mark>>(() => new Set());
@@ -276,16 +284,16 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
         <button
           className={`tool-btn ${editorVisible ? 'open' : ''}`}
           title={editorVisible ? 'Hide markdown editor' : 'Show markdown editor'}
-          disabled={editorVisible && !previewVisible}
-          onClick={() => setEditorVisible((v) => !v)}
+          disabled={!mobile && editorVisible && !previewVisible}
+          onClick={toggleEditor}
         >
           <Icon name="code" />
         </button>
         <button
           className={`tool-btn ${previewVisible ? 'open' : ''}`}
           title={previewVisible ? 'Hide preview' : 'Show preview'}
-          disabled={previewVisible && !editorVisible}
-          onClick={() => setPreviewVisible((v) => !v)}
+          disabled={!mobile && previewVisible && !editorVisible}
+          onClick={togglePreview}
         >
           <Icon name="eye" />
         </button>
