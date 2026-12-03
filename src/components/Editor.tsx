@@ -4,7 +4,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { EditorSelection, Prec, Transaction, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
-import { marksInPreview, marksInSource, type Mark } from '../activeMarks';
+import { listTypeOf, marksInPreview, marksInSource, type Mark } from '../activeMarks';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
@@ -221,7 +221,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
 
   return (
     <div className="editor-area">
-      <Toolbar blockLabel={blockTypeOf(cursor.text)} activeMarks={marks} onRun={run} onPreview={previewCommand}>
+      <Toolbar blockLabel={blockTypeOf(cursor.text)} activeMarks={marks} listType={listTypeOf(cursor.text)} onRun={run} onPreview={previewCommand}>
         {historyButton}
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button

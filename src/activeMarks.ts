@@ -49,3 +49,12 @@ export function marksInPreview(preview: HTMLElement): Set<Mark> {
   }
   return marks;
 }
+
+/** The list a markdown line belongs to, for the toolbar's list buttons. */
+export function listTypeOf(lineText: string): 'task' | 'bullet' | 'numbered' | null {
+  if (/^\s*[-*+] \[[ xX]\] /.test(lineText)) return 'task';
+  if (/^\s*[-*+] /.test(lineText)) return 'bullet';
+  if (/^\s*\d+[.)] /.test(lineText)) return 'numbered';
+  return null;
+}
+

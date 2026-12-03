@@ -34,7 +34,7 @@ function toActions(
 }
 
 type Tool =
-  | { title: string; icon: IconName; run: md.Command; previewable?: boolean | 'selection'; mark?: Mark }
+  | { title: string; icon: IconName; run: md.Command; previewable?: boolean | 'selection'; mark?: Mark; list?: 'task' | 'bullet' | 'numbered' }
   | { title: string; icon?: IconName; label?: string; items: MenuItem[]; layout?: 'list' | 'grid'; mark?: Mark }
   | { title: string; icon: IconName; popover: (pick: (command: md.Command) => void) => ReactNode };
 
@@ -60,9 +60,9 @@ const TOOL_GROUPS: Tool[][] = [
     },
   ],
   [
-    { title: 'Task', icon: 'square-check', run: md.taskList },
-    { title: 'Bullet list', icon: 'list', run: md.bulletList },
-    { title: 'Numbered list', icon: 'list-ordered', run: md.numberedList },
+    { title: 'Task', icon: 'square-check', run: md.taskList, list: 'task' },
+    { title: 'Bullet list', icon: 'list', run: md.bulletList, list: 'bullet' },
+    { title: 'Numbered list', icon: 'list-ordered', run: md.numberedList, list: 'numbered' },
     {
       title: 'Text color',
       icon: 'text-color',
@@ -112,13 +112,15 @@ interface ToolbarProps {
   blockLabel: string;
   /** Inline formats at the caret, shown as pressed buttons. */
   activeMarks?: Set<Mark>;
+  /** The list the caret's line is in, shown as a pressed list button. */
+  listType?: 'task' | 'bullet' | 'numbered' | null;
   onRun: (command: md.Command) => void;
   /** Temporarily applies a command while its menu item is hovered; null puts the text back. */
   onPreview?: (command: md.Command | null, needsSelection?: boolean) => void;
   children?: ReactNode;
 }
 
-export function Toolbar({ blockLabel, activeMarks, onRun, onPreview, children }: ToolbarProps) {
+export function Toolbar({ blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
   const close = useCallback(() => {
     onPreview?.(null);
@@ -150,7 +152,7 @@ export function Toolbar({ blockLabel, activeMarks, onRun, onPreview, children }:
     };
     if ('run' in tool) {
       return (
-        <button key={tool.title} className={`tool-btn ${tool.mark && activeMarks?.has(tool.mark) ? 'active' : ''}`} aria-pressed={tool.mark ? !!activeMarks?.has(tool.mark) : undefined} title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}
+        <button key={tool.title} className={`tool-btn ${(tool.mark && activeMarks?.has(tool.mark)) || (tool.list && tool.list === listType) ? 'active' : ''}`} aria-pressed={tool.mark ? !!activeMarks?.has(tool.mark) : undefined} title={tool.title} onMouseDown={keepEditorFocus} onClick={() => onRun(tool.run)}
           onMouseEnter={tool.previewable ? () => onPreview?.(tool.run, tool.previewable === 'selection') : undefined}
           onMouseLeave={tool.previewable ? () => onPreview?.(null) : undefined}>
           <Icon name={tool.icon} />
