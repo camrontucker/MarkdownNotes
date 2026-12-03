@@ -1,5 +1,5 @@
 import { redo as cmRedo, undo as cmUndo } from '@codemirror/commands';
-import { EditorSelection, type Line, type Text, type TransactionSpec } from '@codemirror/state';
+import { EditorSelection, type Line, type SelectionRange, type Text, type TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { PANEL_KINDS } from './markdownRender';
 
@@ -14,13 +14,21 @@ function apply(view: EditorView, spec: TransactionSpec) {
   view.focus();
 }
 
+/** A caret inside a word stands for that word, so formatting applies to it rather than inserting a placeholder. */
+function wordAround(view: EditorView, range: SelectionRange): SelectionRange {
+  if (!range.empty) return range;
+  const word = view.state.wordAt(range.head);
+  return word && word.from < range.head && range.head < word.to ? word : range;
+}
+
 /** Replaces each selection with `template`, where `$` stands for the selected text (or `placeholder`), then selects that text. */
 const inline =
   (template: string, placeholder = ''): Command =>
   (view) =>
     apply(
       view,
-      view.state.changeByRange((range) => {
+      view.state.changeByRange((selected) => {
+        const range = wordAround(view, selected);
         const text = view.state.sliceDoc(range.from, range.to) || placeholder;
         const slot = template.indexOf('$');
         const insert = slot === -1 ? template : template.replace('$', text);
@@ -102,7 +110,8 @@ export const textColor =
   (view) =>
     apply(
       view,
-      view.state.changeByRange((range) => {
+      view.state.changeByRange((selected) => {
+        const range = wordAround(view, selected);
         const line = view.state.doc.lineAt(range.from);
         for (const m of line.text.matchAll(/:color\[([^\]]*)\]\{(\w+)\}/g)) {
           const start = line.from + m.index!;

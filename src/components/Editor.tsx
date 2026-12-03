@@ -171,7 +171,19 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     // Inline formatting with nothing selected would only show empty markers.
     if (command && needsSelection && !previewOriginal.current) {
       const inPreview = document.activeElement === previewRef.current;
-      const empty = inPreview ? (window.getSelection()?.isCollapsed ?? true) : view.state.selection.main.empty;
+      // A caret inside a word counts: the formatting applies to that word.
+      const inWord = (before: string, after: string) => /\w$/.test(before) && /^\w/.test(after);
+      let empty: boolean;
+      if (inPreview) {
+        const sel = window.getSelection();
+        const text = sel?.focusNode?.textContent ?? '';
+        const at = sel?.focusOffset ?? 0;
+        empty = !sel || (sel.isCollapsed && !inWord(text.slice(0, at), text.slice(at)));
+      } else {
+        const { main } = view.state.selection;
+        const line = view.state.doc.lineAt(main.head);
+        empty = main.empty && !inWord(line.text.slice(0, main.head - line.from), line.text.slice(main.head - line.from));
+      }
       if (empty) return;
     }
     if (!command) {
