@@ -8,9 +8,21 @@ let counter = 0;
 /** Rendered SVG by theme + source, so re-rendering the preview while typing doesn't flicker. */
 const cache = new Map<string, string>();
 
-/** Mermaid is large, so it's loaded the first time a note has a diagram. */
+/**
+ * Mermaid is large (5 MB), so rather than bundling it into the single HTML file it's fetched from a CDN
+ * the first time a note has a diagram. Diagrams need a connection; everything else works offline.
+ * The `mermaid` package is only a dev dependency, for its types.
+ */
+const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
+
 function load(): Promise<Mermaid> {
-  loading ??= import('mermaid').then((m) => m.default);
+  loading ??= (import(/* @vite-ignore */ MERMAID_URL) as Promise<{ default: Mermaid }>).then(
+    (m) => m.default,
+    (err) => {
+      loading = null; // try again next time, e.g. once back online
+      throw new Error(`Couldn't load the diagram library (are you offline?). ${(err as Error).message}`);
+    }
+  );
   return loading;
 }
 
