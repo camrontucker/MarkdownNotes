@@ -137,7 +137,7 @@ export function Sidebar({
   /** Menu items for creating the other kinds of note (the + buttons make Markdown notes). */
   const otherKinds = (folderId: Target) =>
     NOTE_TYPES.filter((t) => t.id !== 'markdown').map((t) => ({
-      label: `New ${t.label === 'JSON' ? 'JSON' : t.label.toLowerCase()} note`,
+      label: `New ${/^[A-Z]+$/.test(t.label) ? t.label : t.label.toLowerCase()} note`,
       icon: <Icon name={t.icon} />,
       menuOnly: true,
       run: () => createNoteIn(folderId, t.id),

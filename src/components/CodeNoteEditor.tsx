@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter } from '@codemirror/lint';
+import { yaml as yamlLanguage } from '@codemirror/lang-yaml';
+import { linter, type Diagnostic } from '@codemirror/lint';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useStoredBoolean, useStoredNumber, useStoredString } from '../storage';
+import { loadYaml, parseJson, parseYaml, type Json, type Parsed, type YamlModule } from '../structuredData';
 import type { NoteType } from '../types';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
-import { CopyButton } from './CopyButton';
+import { copyToClipboard, CopyButton } from './CopyButton';
 import { Icon } from './Icon';
-import { JsonTree, parseJson } from './JsonTree';
+import { JsonTree } from './JsonTree';
 import { ResizeHandle } from './ResizeHandle';
 
 interface CodeNoteEditorProps {
@@ -32,8 +34,6 @@ const editorTheme = EditorView.theme({
   '.cm-lineNumbers .cm-gutterElement': { color: 'var(--text-muted)', fontSize: '12px' },
 });
 
-type Json = ReturnType<typeof JSON.parse>;
-
 function sortKeys(value: Json): Json {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (value && typeof value === 'object') {
@@ -42,31 +42,116 @@ function sortKeys(value: Json): Json {
   return value;
 }
 
-/** JSON tools: each rewrites the whole note, and does nothing while it isn't valid JSON. */
-const JSON_TOOLS = [
-  { label: 'Format', title: 'Format with 2-space indents', run: (v: Json) => JSON.stringify(v, null, 2) + '\n' },
-  { label: 'Compact', title: 'Put it all on one line', run: (v: Json) => JSON.stringify(v) },
-  { label: 'Sort keys', title: 'Sort object keys A–Z, at every level', run: (v: Json) => JSON.stringify(sortKeys(v), null, 2) + '\n' },
+/** Sorts every map's keys A–Z in place; each key's comments travel with it. */
+function sortYaml(yaml: YamlModule, text: string) {
+  const doc = yaml.parseDocument(text);
+  const keyText = (key: unknown) => String(yaml.isScalar(key) ? key.value : key);
+  // A comment at the very top describes the file, not the first key: keep it at the top.
+  const first = yaml.isMap(doc.contents) ? doc.contents.items[0] : undefined;
+  if (first && yaml.isNode(first.key) && first.key.commentBefore) {
+    doc.commentBefore = [doc.commentBefore, first.key.commentBefore].filter(Boolean).join('\n');
+    first.key.commentBefore = undefined;
+  }
+  yaml.visit(doc, {
+    Map(_, map) {
+      map.items.sort((a, b) => keyText(a.key).localeCompare(keyText(b.key)));
+    },
+  });
+  return doc.toString();
+}
+
+/** What a tool gets: the note's text, its parsed value, and the YAML library (loaded for YAML notes). */
+interface ToolInput {
+  text: string;
+  value: Json;
+  yaml: YamlModule;
+}
+
+/** A toolbar action that needs valid content: `rewrite` replaces the note (undoably), `copy` puts text on the clipboard. */
+interface Tool {
+  label: string;
+  title: string;
+  rewrite?: (input: ToolInput) => string;
+  copy?: (input: ToolInput) => string;
+}
+
+const JSON_TOOLS: Tool[] = [
+  { label: 'Format', title: 'Format with 2-space indents', rewrite: ({ value }) => JSON.stringify(value, null, 2) + '\n' },
+  { label: 'Compact', title: 'Put it all on one line', rewrite: ({ value }) => JSON.stringify(value) },
+  { label: 'Sort keys', title: 'Sort object keys A–Z, at every level', rewrite: ({ value }) => JSON.stringify(sortKeys(value), null, 2) + '\n' },
+  { label: 'Copy as YAML', title: 'Copy this JSON as YAML', copy: ({ value, yaml }) => yaml.stringify(value) },
 ];
 
+// YAML rewrites go through the parsed document, so comments are kept.
+const YAML_TOOLS: Tool[] = [
+  { label: 'Format', title: 'Tidy indents and spacing (comments are kept)', rewrite: ({ text, yaml }) => yaml.parseDocument(text).toString() },
+  { label: 'Sort keys', title: 'Sort keys A–Z, at every level (comments are kept)', rewrite: ({ text, yaml }) => sortYaml(yaml, text) },
+  { label: 'Copy as JSON', title: 'Copy this YAML as formatted JSON', copy: ({ value }) => JSON.stringify(value, null, 2) },
+];
+
+const FORMAT_NAME: Partial<Record<NoteType, string>> = { json: 'JSON', yaml: 'YAML' };
+
+/** The YAML library once loaded (null until then); YAML notes and "Copy as YAML" need it. */
+function useYaml(needed: boolean) {
+  const [mod, setMod] = useState<YamlModule | null>(null);
+  useEffect(() => {
+    if (!needed) return;
+    let live = true;
+    void loadYaml().then((m) => live && setMod(m));
+    return () => {
+      live = false;
+    };
+  }, [needed]);
+  return mod;
+}
+
+/** Marks YAML errors in the editor, like the JSON checker does. */
+const yamlLinter = (getYaml: () => YamlModule | null) =>
+  linter(
+    (view): Diagnostic[] => {
+      const yaml = getYaml();
+      if (!yaml) return [];
+      const length = view.state.doc.length;
+      return yaml.parseDocument(view.state.doc.toString()).errors.map((e) => {
+        const from = Math.min(e.pos[0], length);
+        return { from, to: Math.min(Math.max(e.pos[1], from + 1), length), severity: 'error', message: e.message };
+      });
+    },
+    { delay: 300 }
+  );
+
 /**
- * Editor for non-Markdown notes. JSON gets syntax checking, formatting tools and a tree preview;
+ * Editor for non-Markdown notes. JSON and YAML get syntax checking, tools and a tree view;
  * plain text is just the editor. Loaded on first use, so Markdown-only use never downloads it.
  */
 export default function CodeNoteEditor({ type, content, onChange, theme, typeButton, settingsButton, historyButton, reveal }: CodeNoteEditorProps) {
-  const isJson = type === 'json';
+  const format = FORMAT_NAME[type];
+  const structured = !!format;
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
   const mobile = useMediaQuery(MOBILE_QUERY);
   const [mobilePane, setMobilePane] = useStoredString('mdnotes.mobilePane', 'preview');
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
-  // Plain text has no preview: the editor is the whole note.
-  const editorVisible = !isJson || (mobile ? mobilePane === 'editor' : showEditor);
-  const previewVisible = isJson && (mobile ? mobilePane !== 'editor' : showPreview);
+  // Plain text has no tree view: the editor is the whole note.
+  const editorVisible = !structured || (mobile ? mobilePane === 'editor' : showEditor);
+  const previewVisible = structured && (mobile ? mobilePane !== 'editor' : showPreview);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const parsed = useMemo(() => (isJson ? parseJson(content) : null), [isJson, content]);
+  const yaml = useYaml(structured);
+  const yamlRef = useRef(yaml);
+  useEffect(() => {
+    yamlRef.current = yaml;
+    // Re-run the checker once the YAML library has arrived.
+    const view = editorRef.current?.view;
+    if (yaml && view && type === 'yaml') view.dispatch({});
+  }, [yaml, type]);
+
+  const parsed: Parsed | undefined = useMemo(() => {
+    if (type === 'json') return parseJson(content);
+    if (type === 'yaml') return yaml ? parseYaml(yaml, content) : undefined; // undefined: still loading
+    return null;
+  }, [type, content, yaml]);
 
   const extensions = useMemo(() => {
     const cursorTracker = EditorView.updateListener.of((update) => {
@@ -76,8 +161,10 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       setCursor({ line: line.number, column: pos - line.from + 1 });
     });
     const base = [editorTheme, cursorTracker];
-    return isJson ? [...base, json(), linter(jsonParseLinter(), { delay: 300 })] : [...base, EditorView.lineWrapping];
-  }, [isJson]);
+    if (type === 'json') return [...base, json(), linter(jsonParseLinter(), { delay: 300 })];
+    if (type === 'yaml') return [...base, yamlLanguage(), yamlLinter(() => yamlRef.current)];
+    return [...base, EditorView.lineWrapping];
+  }, [type]);
 
   // Jump to a search match.
   useEffect(() => {
@@ -101,22 +188,30 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
   }
 
-  const valid = parsed && 'value' in parsed;
-  const label = isJson ? 'JSON' : 'text';
+  const valid = !!parsed && 'value' in parsed;
+  const tools = type === 'json' ? JSON_TOOLS : type === 'yaml' ? YAML_TOOLS : [];
+  function runTool(tool: Tool) {
+    if (!parsed || !('value' in parsed) || !yaml) return;
+    const input = { text: content, value: parsed.value, yaml };
+    if (tool.rewrite) rewrite(tool.rewrite(input));
+    else if (tool.copy) void copyToClipboard({ text: tool.copy(input) });
+  }
+
+  const status = parsed === undefined ? '' : parsed === null ? 'Empty' : valid ? `Valid ${format}` : `Invalid ${format}`;
 
   return (
     <div className="editor-area">
       <div className="editor-toolbar">
         <div className="format-toolbar">
-          {isJson && (
+          {structured && (
             <div className="format-group">
-              {JSON_TOOLS.map((tool) => (
-                <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid} onClick={() => valid && rewrite(tool.run(parsed.value))}>
+              {tools.map((tool) => (
+                <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid || !yaml} onClick={() => runTool(tool)}>
                   {tool.label}
                 </button>
               ))}
-              <span className={`json-status ${parsed === null ? '' : valid ? 'ok' : 'bad'}`} title={parsed && 'error' in parsed ? parsed.error : undefined}>
-                {parsed === null ? 'Empty' : valid ? 'Valid JSON' : 'Invalid JSON'}
+              <span className={`json-status ${!parsed ? '' : valid ? 'ok' : 'bad'}`} title={parsed && 'error' in parsed ? parsed.error : undefined}>
+                {status}
               </span>
             </div>
           )}
@@ -124,11 +219,11 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
         <div className="toolbar-right">
           {typeButton}
           {historyButton}
-          {isJson && (
+          {structured && (
             <>
               <button
                 className={`tool-btn ${editorVisible ? 'open' : ''}`}
-                title={mobile ? 'JSON editor' : editorVisible ? 'Hide JSON editor' : 'Show JSON editor'}
+                title={mobile ? `${format} editor` : editorVisible ? `Hide ${format} editor` : `Show ${format} editor`}
                 disabled={!mobile && editorVisible && !previewVisible}
                 onClick={() => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v))}
               >
@@ -149,7 +244,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       </div>
       <div className="editor-panes">
         <div className="editor-pane" hidden={!editorVisible}>
-          <CopyButton className="pane-copy" title={`Copy ${label}`} data={() => ({ text: editorRef.current?.view?.state.doc.toString() ?? content })} />
+          <CopyButton className="pane-copy" title={`Copy ${format ?? 'text'}`} data={() => ({ text: editorRef.current?.view?.state.doc.toString() ?? content })} />
           <div className="editor-scroll">
             <CodeMirror
               ref={editorRef}
@@ -158,8 +253,8 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
               theme={theme}
               extensions={extensions}
               onChange={onChange}
-              basicSetup={{ lineNumbers: true, foldGutter: isJson }}
-              placeholder={isJson ? undefined : 'Start typing…'}
+              basicSetup={{ lineNumbers: true, foldGutter: structured }}
+              placeholder={structured ? undefined : 'Start typing…'}
             />
           </div>
           <div className="editor-status-bar">
@@ -174,7 +269,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                 direction={-1} onResize={setPreviewWidth} />
             )}
             <div ref={previewRef} className="preview-pane json-pane" style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}>
-              <JsonTree text={content} />
+              {parsed !== undefined && <JsonTree parsed={parsed} format={format!} />}
             </div>
           </>
         )}

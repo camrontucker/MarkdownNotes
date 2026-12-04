@@ -57,6 +57,7 @@ const PATHS = {
   'file-text': 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8',
   markdown: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M6 15V9l3 3 3-3v6 M17 9v6 M15 13l2 2 2-2',
   'chevron-right': 'M9 18l6-6-6-6',
+  'list-tree': 'M21 12h-8 M21 6H8 M21 18h-8 M3 6v4c0 1.1.9 2 2 2h3 M3 10v6c0 1.1.9 2 2 2h3',
 };
 
 export type IconName = keyof typeof PATHS;

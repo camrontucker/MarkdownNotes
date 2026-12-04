@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import type { Json, Parsed } from '../structuredData';
 import { copyToClipboard } from './CopyButton';
 import { Icon } from './Icon';
-
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 /** Levels open when a note is first shown; deeper ones start folded. */
 const OPEN_DEPTH = 2;
@@ -15,29 +14,21 @@ function childPath(path: string, key: string | number) {
 
 const isContainer = (v: Json): v is Json[] | { [key: string]: Json } => typeof v === 'object' && v !== null;
 
-/** The parsed note, or where parsing failed. */
-export function parseJson(text: string): { value: Json } | { error: string } | null {
-  if (!text.trim()) return null;
-  try {
-    return { value: JSON.parse(text) as Json };
-  } catch (err) {
-    return { error: (err as Error).message };
-  }
-}
-
-/** A collapsible view of a JSON note: each value with its type, sizes of objects and arrays, and its path on click. */
-export function JsonTree({ text }: { text: string }) {
-  const parsed = useMemo(() => parseJson(text), [text]);
+/**
+ * A collapsible view of a JSON or YAML note: each value with its type, sizes of objects and arrays,
+ * and its path on click. `format` names the kind in the empty and error messages.
+ */
+export function JsonTree({ parsed, format }: { parsed: Parsed; format: string }) {
   // Paths toggled away from their default (open down to OPEN_DEPTH, folded below).
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [allOpen, setAllOpen] = useState<boolean | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
-  if (!parsed) return <p className="json-empty">Empty. Type or paste JSON in the editor.</p>;
+  if (!parsed) return <p className="json-empty">Empty. Type or paste {format} in the editor.</p>;
   if ('error' in parsed) {
     return (
       <div className="json-error">
-        <strong>Not valid JSON</strong>
+        <strong>Not valid {format}</strong>
         <span>{parsed.error}</span>
       </div>
     );

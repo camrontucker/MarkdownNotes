@@ -6,6 +6,7 @@ const HEADING_MARK = /^#+\s*/;
 export const NOTE_TYPES = [
   { id: 'markdown', label: 'Markdown', icon: 'markdown' },
   { id: 'json', label: 'JSON', icon: 'braces' },
+  { id: 'yaml', label: 'YAML', icon: 'list-tree' },
   { id: 'text', label: 'Plain text', icon: 'file-text' },
 ] as const satisfies readonly { id: NoteType; label: string; icon: string }[];
 
@@ -36,6 +37,7 @@ export function renamed(note: Titled, name: string): Partial<Titled> {
 /** What a new note of each kind starts as. */
 export function starterContent(type: NoteType): string {
   if (type === 'json') return '{\n  \n}\n';
+  if (type === 'yaml') return '';
   if (type === 'text') return '';
   return '# Untitled\n\n';
 }
