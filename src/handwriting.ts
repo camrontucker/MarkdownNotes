@@ -82,66 +82,132 @@ function boxOf(strokes: Stroke[]): Box {
   return box;
 }
 
-/** Groups strokes into lines of writing, top to bottom: strokes that share most of their height are on one line. */
+interface Mark {
+  stroke: Stroke;
+  box: Box;
+  /** Horizontal and vertical centre. */
+  cx: number;
+  cy: number;
+}
+
+const median = (xs: number[]) => {
+  const sorted = [...xs].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
+
+/** The letters of a line nearest a point across, which say where the line is there even when it slopes. */
+function nearby(line: Mark[], x: number) {
+  return [...line].sort((a, b) => Math.abs(a.cx - x) - Math.abs(b.cx - x)).slice(0, 3);
+}
+
+/** How far a line's middle is (just there, across the page) from a stroke's top-to-bottom span; 0 if it crosses it. */
+function offLine(line: Mark[], mark: Mark) {
+  const at = median(nearby(line, mark.cx).map((m) => m.cy));
+  return Math.max(0, mark.box.minY - at, at - mark.box.maxY);
+}
+
+/**
+ * Groups strokes into lines of writing, top to bottom. Letters are taken in the order they were drawn
+ * (left to right, line by line, as people write), and each joins the line whose middle it crosses, judged
+ * by that line's letters nearest it, so a line that drifts up or down stays whole. Coming back to the
+ * left starts a new line unless the stroke is squarely on an earlier one. Dots, accents and commas then
+ * join the line just under or around them.
+ */
 export function splitLines(strokes: Stroke[]): Stroke[][] {
-  const items = strokes.map((s) => ({ s, b: boxOf([s]) })).sort((a, b) => a.b.minY - b.b.minY);
-  const lines: { strokes: Stroke[]; b: Box }[] = [];
-  for (const { s, b } of items) {
-    const h = b.maxY - b.minY;
-    let best: (typeof lines)[number] | null = null;
-    let bestScore = 0;
+  if (!strokes.length) return [];
+  const marks: Mark[] = strokes.map((stroke) => {
+    const box = boxOf([stroke]);
+    return { stroke, box, cx: (box.minX + box.maxX) / 2, cy: (box.minY + box.maxY) / 2 };
+  });
+  const height = (m: Mark) => m.box.maxY - m.box.minY;
+  const tallest = Math.max(...marks.map(height));
+  // A typical letter's height (on the small side, as ascenders and descenders make some taller).
+  const heights = marks.map(height).filter((h) => h >= tallest * 0.15).sort((a, b) => a - b);
+  const letter = Math.max(1, heights[Math.floor(heights.length * 0.35)] ?? tallest);
+  const small = (m: Mark) => height(m) < letter * 0.4;
+
+  const lines: Mark[][] = [];
+  let current: Mark[] | null = null;
+  for (const mark of marks.filter((m) => !small(m))) {
+    // Jumping back to the left, as when starting the next line.
+    const last = current?.[current.length - 1];
+    const back = !!last && mark.box.minX < last.box.minX - letter * 3;
+    let best: Mark[] | null = null;
+    let bestOff = Infinity;
     for (const line of lines) {
-      const lineH = line.b.maxY - line.b.minY;
-      const overlap = Math.min(b.maxY, line.b.maxY) - Math.max(b.minY, line.b.minY);
-      // Small marks (dots, accents, commas) join the line they sit on or just above.
-      const small = h < lineH * 0.35;
-      const centre = (b.minY + b.maxY) / 2;
-      const score = small
-        ? centre > line.b.minY - lineH * 0.6 && centre < line.b.maxY + lineH * 0.2 ? 1 : 0
-        : overlap / Math.max(1, Math.min(h, lineH));
-      if (score > 0.4 && score > bestScore) {
+      const off = offLine(line, mark);
+      // Carrying on the current line is the likeliest; after a jump left, only a stroke right on a line joins it.
+      const reach = back ? letter * 0.1 : letter * 0.5;
+      const score = line === current && !back ? off - letter * 0.01 : off;
+      if (off <= reach && score < bestOff) {
         best = line;
-        bestScore = score;
+        bestOff = score;
       }
     }
-    if (best) {
-      best.strokes.push(s);
-      best.b = boxOf(best.strokes);
-    } else lines.push({ strokes: [s], b });
+    if (!best) lines.push((best = []));
+    best.push(mark);
+    current = best;
   }
-  return lines.sort((a, b) => a.b.minY - b.b.minY).map((l) => l.strokes);
-}
+  if (!lines.length) return [strokes];
 
-/** A long line is read in parts (split at gaps between words), since the model reads short lines best. */
-function splitLong(line: Stroke[]): Stroke[][] {
-  const box = boxOf(line);
-  const height = box.maxY - box.minY;
-  if (box.maxX - box.minX < height * 9) return [line];
-  // Words: strokes whose horizontal ranges are close together.
-  const sorted = line.map((s) => ({ s, b: boxOf([s]) })).sort((a, b) => a.b.minX - b.b.minX);
-  const words: { strokes: Stroke[]; minX: number; maxX: number }[] = [];
-  for (const { s, b } of sorted) {
-    const last = words[words.length - 1];
-    if (last && b.minX - last.maxX < height * 0.35) {
-      last.strokes.push(s);
-      last.maxX = Math.max(last.maxX, b.maxX);
-    } else words.push({ strokes: [s], minX: b.minX, maxX: b.maxX });
-  }
-  const parts: Stroke[][] = [];
-  let current: typeof words = [];
-  for (const word of words) {
-    if (current.length && word.maxX - current[0].minX > height * 7) {
-      parts.push(current.flatMap((w) => w.strokes));
-      current = [];
+  // Dots, accents and crossbars sit above their letters, commas and full stops low: each joins the line
+  // whose middle (near it) it's closest to, counting the space above a line as nearer than the space below,
+  // and most likely the line of the letter it was drawn just after.
+  const lineOf = new Map(lines.flatMap((line) => line.map((m) => [m, line] as const)));
+  marks.forEach((mark, i) => {
+    if (!small(mark)) return;
+    const before = marks.slice(0, i).reverse().find((m) => !small(m));
+    const after = before && Math.abs(before.cx - mark.cx) < letter * 2 ? lineOf.get(before) : undefined;
+    let best = lines[0];
+    let bestOff = Infinity;
+    for (const line of lines) {
+      const near = nearby(line, mark.cx);
+      const at = median(near.map((m) => m.cy));
+      // Past the end of a line (or before its start) is further from it.
+      const across = Math.max(0, Math.min(...near.map((m) => Math.max(m.box.minX - mark.box.maxX, mark.box.minX - m.box.maxX))));
+      const off =
+        (mark.cy < at ? (at - mark.cy) * 0.5 : mark.cy - at) + across * 0.5 - (line === after ? letter * 0.6 : 0);
+      if (off < bestOff) {
+        best = line;
+        bestOff = off;
+      }
     }
-    current.push(word);
-  }
-  if (current.length) parts.push(current.flatMap((w) => w.strokes));
-  return parts;
+    best.push(mark);
+  });
+
+  // In drawing order within each line, top to bottom.
+  const order = new Map(marks.map((m, i) => [m, i]));
+  return lines
+    .map((line) => ({ line: line.sort((a, b) => order.get(a)! - order.get(b)!), cy: median(line.map((m) => m.cy)) }))
+    .sort((a, b) => a.cy - b.cy)
+    .map(({ line }) => line.map((m) => m.stroke));
 }
 
-/** Draws strokes black on white, about 96px tall, as the model expects a scanned line. */
-function drawLine(strokes: Stroke[]): HTMLCanvasElement {
+/**
+ * A line written uphill or downhill, straightened: the slope of its letters' middles across the page,
+ * taken out. Letters keep their shape (each point moves up or down, not round), which for the slopes
+ * people write at looks the same.
+ */
+export function straighten(strokes: Stroke[]): Stroke[] {
+  const centres = strokes.map((s) => {
+    const b = boxOf([s]);
+    return { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2, h: b.maxY - b.minY };
+  });
+  const tallest = Math.max(...centres.map((c) => c.h));
+  const letters = centres.filter((c) => c.h >= tallest * 0.3);
+  if (letters.length < 3) return strokes;
+  const mx = letters.reduce((n, c) => n + c.x, 0) / letters.length;
+  const my = letters.reduce((n, c) => n + c.y, 0) / letters.length;
+  const sxx = letters.reduce((n, c) => n + (c.x - mx) ** 2, 0);
+  if (sxx < tallest ** 2) return strokes;
+  const slope = Math.max(-0.4, Math.min(0.4, letters.reduce((n, c) => n + (c.x - mx) * (c.y - my), 0) / sxx));
+  if (Math.abs(slope) < 0.01) return strokes;
+  return strokes.map((s) => ({ ...s, points: s.points.map(([x, y, p]) => [x, y - (x - mx) * slope, p] as typeof s.points[number]) }));
+}
+
+/** Draws a line of strokes black on white, straightened, about 96px tall, as the model expects a scanned line. */
+function drawLine(line: Stroke[]): HTMLCanvasElement {
+  const strokes = straighten(line);
   const box = boxOf(strokes);
   const pad = 12;
   const height = box.maxY - box.minY;
@@ -164,19 +230,14 @@ function drawLine(strokes: Stroke[]): HTMLCanvasElement {
 export async function recognize(sketch: Sketch, onProgress: (p: Progress) => void): Promise<string> {
   const { read, RawImage } = await loadReader(onProgress);
   onProgress({ stage: 'starting' });
-  const lines = splitLines(sketch.strokes).map(splitLong);
-  const parts = lines.reduce((n, l) => n + l.length, 0);
+  // Whole lines: the model was trained on whole lines, and reads pieces of one less well.
+  const lines = splitLines(sketch.strokes);
   const out: string[] = [];
-  let done = 0;
-  for (const line of lines) {
-    const words: string[] = [];
-    for (const part of line) {
-      onProgress({ stage: 'reading', part: ++done, parts });
-      const [result] = await read(RawImage.fromCanvas(drawLine(part)));
-      const text = result?.generated_text?.trim();
-      if (text) words.push(text);
-    }
-    if (words.length) out.push(words.join(' '));
+  for (let i = 0; i < lines.length; i++) {
+    onProgress({ stage: 'reading', part: i + 1, parts: lines.length });
+    const [result] = await read(RawImage.fromCanvas(drawLine(lines[i])));
+    const text = result?.generated_text?.trim();
+    if (text) out.push(text);
   }
   return out.join('\n');
 }
