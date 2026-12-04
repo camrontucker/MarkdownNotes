@@ -10,6 +10,7 @@ import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
 import { mermaidSource, renderMermaid, type DiagramStyle } from '../mermaidRender';
 import { handleEnter } from '../previewKeys';
+import { autoFormatOnBackspace, autoFormatOnEnter, autoFormatOnInput } from '../previewAutoFormat';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
 import { useStoredBoolean, useStoredNumber, useStoredString } from '../storage';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
@@ -357,10 +358,18 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   previewRef.current.innerHTML = html;
                   void renderMermaid(previewRef.current, theme, diagramStyle);
                 }}
-                onInput={syncFromPreview}
+                onInput={(e) => {
+                  autoFormatOnInput(e.currentTarget, e.nativeEvent as InputEvent);
+                  syncFromPreview();
+                }}
                 onKeyDown={(e) => {
+                  if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && autoFormatOnBackspace()) {
+                    e.preventDefault();
+                    syncFromPreview();
+                    return;
+                  }
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    if (handleEnter(e.currentTarget)) {
+                    if (autoFormatOnEnter(e.currentTarget) || handleEnter(e.currentTarget)) {
                       e.preventDefault();
                       syncFromPreview();
                     }

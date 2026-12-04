@@ -85,5 +85,6 @@ turndown.addRule('mention', {
 
 /** Accepts a live element (not just HTML) so checkbox state, which innerHTML doesn't capture, carries over. */
 export function htmlToMarkdown(source: string | HTMLElement): string {
-  return `${turndown.turndown(source)}\n`;
+  // Zero-width spaces are caret markers left by the preview's typing shortcuts.
+  return `${turndown.turndown(source).replace(/​/g, '')}\n`;
 }
