@@ -7,6 +7,7 @@ export const NOTE_TYPES = [
   { id: 'markdown', label: 'Markdown', icon: 'markdown' },
   { id: 'json', label: 'JSON', icon: 'braces' },
   { id: 'yaml', label: 'YAML', icon: 'list-tree' },
+  { id: 'xml', label: 'XML', icon: 'code' },
   { id: 'csv', label: 'CSV', icon: 'table' },
   { id: 'text', label: 'Plain text', icon: 'file-text' },
 ] as const satisfies readonly { id: NoteType; label: string; icon: string }[];

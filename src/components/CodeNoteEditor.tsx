@@ -14,6 +14,9 @@ import { copyToClipboard, CopyButton } from './CopyButton';
 import { Icon } from './Icon';
 import { JsonTree } from './JsonTree';
 import { CsvTable } from './CsvTable';
+import { XmlTree } from './XmlTree';
+import { xml as xmlLanguage } from '@codemirror/lang-xml';
+import { formatXml, parseXml, xmlToJson } from '../xml';
 import { parseCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
 import { ResizeHandle } from './ResizeHandle';
 
@@ -67,6 +70,8 @@ interface ToolInput {
   text: string;
   value: Json;
   rows: string[][];
+  /** The parsed document, for XML notes. */
+  doc: Document | null;
   yaml: YamlModule | null;
 }
 
@@ -101,8 +106,26 @@ const CSV_TOOLS: Tool[] = [
   { label: 'Copy as Markdown', title: 'Copy as a Markdown table, to paste into a note', copy: ({ rows }) => rowsToMarkdown(rows) },
 ];
 
-const TOOLS: Partial<Record<NoteType, Tool[]>> = { json: JSON_TOOLS, yaml: YAML_TOOLS, csv: CSV_TOOLS };
-const FORMAT_NAME: Partial<Record<NoteType, string>> = { json: 'JSON', yaml: 'YAML', csv: 'CSV' };
+// XML rewrites keep comments, CDATA and the <?xml?> line.
+const XML_TOOLS: Tool[] = [
+  { label: 'Format', title: 'Indent each element on its own line', rewrite: ({ doc, text }) => formatXml(doc!, text) },
+  { label: 'Compact', title: 'Remove the indents and line breaks between elements', rewrite: ({ doc, text }) => formatXml(doc!, text, '') },
+  { label: 'Copy as JSON', title: 'Copy as JSON: attributes as "@name", text as "#text", repeated elements as lists', copy: ({ value }) => JSON.stringify(value, null, 2) },
+];
+
+const TOOLS: Partial<Record<NoteType, Tool[]>> = { json: JSON_TOOLS, yaml: YAML_TOOLS, csv: CSV_TOOLS, xml: XML_TOOLS };
+const FORMAT_NAME: Partial<Record<NoteType, string>> = { json: 'JSON', yaml: 'YAML', csv: 'CSV', xml: 'XML' };
+
+/** Marks where the browser's XML reader stopped (it reports a line, not an exact spot). */
+const xmlLinter = linter(
+  (view): Diagnostic[] => {
+    const result = parseXml(view.state.doc.toString());
+    if (!result || !('error' in result)) return [];
+    const line = view.state.doc.line(Math.min(Math.max(result.line ?? 1, 1), view.state.doc.lines));
+    return [{ from: line.from, to: line.to, severity: 'error', message: result.error }];
+  },
+  { delay: 300 }
+);
 
 /** The YAML library once loaded (null until then); YAML notes and "Copy as YAML" need it. */
 function useYaml(needed: boolean) {
@@ -169,12 +192,19 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     }
   }, [type, content]);
 
+  const xml = useMemo(() => (type === 'xml' ? parseXml(content) : null), [type, content]);
+
   const parsed: Parsed | undefined = useMemo(() => {
+    if (type === 'xml') {
+      if (!xml || 'error' in xml) return xml && { error: xml.error };
+      const root = xml.doc.documentElement;
+      return { value: { [root.tagName]: xmlToJson(root) } };
+    }
     if (type === 'json') return parseJson(content);
     if (type === 'yaml') return yaml ? parseYaml(yaml, content) : undefined; // undefined: still loading
     if (type === 'csv') return !csv ? null : 'error' in csv ? csv : { value: rowsToObjects(csv.rows) };
     return null;
-  }, [type, content, yaml, csv]);
+  }, [type, content, yaml, csv, xml]);
 
   const extensions = useMemo(() => {
     const cursorTracker = EditorView.updateListener.of((update) => {
@@ -186,6 +216,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     const base = [editorTheme, cursorTracker];
     if (type === 'json') return [...base, json(), linter(jsonParseLinter(), { delay: 300 })];
     if (type === 'yaml') return [...base, yamlLanguage(), yamlLinter(() => yamlRef.current)];
+    if (type === 'xml') return [...base, xmlLanguage(), xmlLinter];
     // CSV lines stay unwrapped, so each line is one row.
     if (type === 'csv') return base;
     return [...base, EditorView.lineWrapping];
@@ -217,7 +248,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   const tools = TOOLS[type] ?? [];
   function runTool(tool: Tool) {
     if (!parsed || !('value' in parsed) || (tool.needsYaml && !yaml)) return;
-    const input = { text: content, value: parsed.value, rows: csv && 'rows' in csv ? csv.rows : [], yaml };
+    const input = { text: content, value: parsed.value, rows: csv && 'rows' in csv ? csv.rows : [], doc: xml && 'doc' in xml ? xml.doc : null, yaml };
     if (tool.rewrite) rewrite(tool.rewrite(input));
     else if (tool.copy) void copyToClipboard({ text: tool.copy(input) });
   }
@@ -295,7 +326,13 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                 direction={-1} onResize={setPreviewWidth} />
             )}
             <div ref={previewRef} className="preview-pane json-pane" style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}>
-              {type === 'csv' ? <CsvTable data={csv} /> : parsed !== undefined && <JsonTree parsed={parsed} format={format!} />}
+              {type === 'csv' ? (
+                <CsvTable data={csv} />
+              ) : type === 'xml' ? (
+                <XmlTree parsed={xml} />
+              ) : (
+                parsed !== undefined && <JsonTree parsed={parsed} format={format!} />
+              )}
             </div>
           </>
         )}

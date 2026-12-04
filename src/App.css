@@ -1598,3 +1598,10 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .csv-table .csv-rownum { color: var(--text-faint); font-size: 11px; text-align: right; cursor: default; min-width: 28px; }
 .csv-table td.missing { background: repeating-linear-gradient(45deg, transparent 0 4px, var(--bg-hover) 4px 8px); }
 .csv-more { color: var(--text-muted); font-size: 12px; }
+
+/* XML tree view (shares the JSON tree's rows). */
+.xml-tag { color: var(--accent); }
+.xml-attr-name { color: var(--text-muted); }
+.xml-inline-text { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.xml-text { color: var(--text); white-space: pre-wrap; }
+.xml-comment { color: var(--text-faint); font-style: italic; }
