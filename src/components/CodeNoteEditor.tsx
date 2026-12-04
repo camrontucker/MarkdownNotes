@@ -16,7 +16,8 @@ import { JsonTree } from './JsonTree';
 import { CsvTable } from './CsvTable';
 import { XmlTree } from './XmlTree';
 import { xml as xmlLanguage } from '@codemirror/lang-xml';
-import { formatXml, parseXml, xmlToJson } from '../xml';
+import { applyXmlOp, formatXml, parseXml, xmlToJson } from '../xml';
+import { applyJsonOp, applyYamlOp, writeJsonLike, type TreeOp } from '../treeEdit';
 import { parseCsv, rowsToCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
 import { redo, undo } from '@codemirror/commands';
 import { ResizeHandle } from './ResizeHandle';
@@ -245,6 +246,29 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
   }
 
+  /** An edit made in the JSON / YAML tree view. */
+  function editTree(op: TreeOp) {
+    if (type === 'json') {
+      // An empty note can only be started; otherwise edit the parsed value.
+      const value = parsed && 'value' in parsed ? parsed.value : null;
+      if (value === null && !(op.op === 'set' && op.path.length === 0)) return;
+      rewrite(writeJsonLike(content, applyJsonOp(value, op)));
+    } else if (type === 'yaml' && yaml) {
+      rewrite(applyYamlOp(yaml, content, op));
+    }
+  }
+
+  /** Ctrl+Z / Ctrl+Y in the tree view undo and redo through the editor. */
+  function previewKeys(e: React.KeyboardEvent) {
+    const view = editorRef.current?.view;
+    if (type === 'csv' || !view || !(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest('input, textarea')) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey) undo(view);
+    else if (key === 'y' || (key === 'z' && e.shiftKey)) redo(view);
+    else return;
+    e.preventDefault();
+  }
+
   const valid = !!parsed && 'value' in parsed;
   const tools = TOOLS[type] ?? [];
   function runTool(tool: Tool) {
@@ -326,7 +350,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                 max={() => (previewRef.current?.closest('.editor-panes')?.clientWidth ?? 1200) - 200}
                 direction={-1} onResize={setPreviewWidth} />
             )}
-            <div ref={previewRef} className="preview-pane json-pane" style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}>
+            <div ref={previewRef} className="preview-pane json-pane" tabIndex={-1} onKeyDown={previewKeys} style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}>
               {type === 'csv' ? (
                 <CsvTable
                   data={csv}
@@ -335,9 +359,17 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                   onRedo={() => editorRef.current?.view && redo(editorRef.current.view)}
                 />
               ) : type === 'xml' ? (
-                <XmlTree parsed={xml} />
+                <XmlTree
+                  parsed={xml}
+                  onEdit={(op) => {
+                    const result = applyXmlOp(content, op);
+                    if (result) rewrite(result.text);
+                    return result;
+                  }}
+                  onStart={() => rewrite('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n</root>\n')}
+                />
               ) : (
-                parsed !== undefined && <JsonTree parsed={parsed} format={format!} />
+                parsed !== undefined && <JsonTree parsed={parsed} format={format!} onEdit={editTree} />
               )}
             </div>
           </>

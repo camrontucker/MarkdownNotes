@@ -38,10 +38,10 @@ export function renamed(note: Titled, name: string): Partial<Titled> {
 
 /** What a new note of each kind starts as. */
 export function starterContent(type: NoteType): string {
+  if (type === 'markdown') return '# Untitled\n\n';
   if (type === 'json') return '{\n  \n}\n';
-  if (type === 'yaml') return '';
-  if (type === 'text') return '';
-  return '# Untitled\n\n';
+  // The others start empty; their previews offer a way to begin.
+  return '';
 }
 
 export function titleOf(content: string): string {

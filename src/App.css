@@ -1606,6 +1606,44 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .xml-text { color: var(--text); white-space: pre-wrap; }
 .xml-comment { color: var(--text-faint); font-style: italic; }
 
+/* Editable JSON / YAML / XML trees. */
+.json-pane:focus { outline: none; }
+.json-row.editable .json-key,
+.json-row.editable .json-value,
+.json-row.editable .xml-tag-name,
+.json-row.editable .xml-attr-name,
+.json-row.editable .xml-attr .json-value,
+.json-row.editable .xml-inline-text,
+.json-row.editable .xml-text-value,
+.json-row.editable .xml-comment-text { cursor: text; border-radius: 3px; }
+.json-row.editable .json-key:hover,
+.json-row.editable .json-value:hover,
+.json-row.editable .xml-tag-name:hover,
+.json-row.editable .xml-attr-name:hover,
+.json-row.editable .xml-inline-text:hover,
+.json-row.editable .xml-text-value:hover,
+.json-row.editable .xml-comment-text:hover { box-shadow: 0 0 0 1px var(--border); }
+.json-row-menu {
+  margin-left: auto; padding: 0 6px; border: none; background: none; color: var(--text-muted);
+  font: inherit; line-height: 1.2; cursor: pointer; border-radius: 3px; visibility: hidden;
+}
+.json-row:hover .json-row-menu, .json-row-menu:focus-visible { visibility: visible; }
+.json-row-menu:hover { background: var(--bg-active); color: var(--text); }
+@media (hover: none) { .json-row-menu { visibility: visible; } }
+.json-add {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding-top: 1px; padding-bottom: 1px; border: none;
+  background: none; color: var(--text-faint); font: inherit; font-family: system-ui, sans-serif; font-size: 12px;
+  text-align: left; cursor: pointer; opacity: 0.7;
+}
+.json-add:hover { color: var(--accent); opacity: 1; }
+.json-add .icon { width: 12px; height: 12px; }
+.inline-edit {
+  min-width: 3ch; max-width: 100%; padding: 0 3px; margin: -1px 0; border: 1px solid var(--accent); border-radius: 3px;
+  background: var(--bg); font: inherit; outline: none;
+}
+.inline-edit.json-key, .inline-edit.xml-tag-name { color: var(--accent); }
+.inline-edit.xml-attr-name { color: var(--text-muted); }
+
 /* Editable CSV table. */
 .csv-table th { cursor: default; padding: 2px 4px 2px 10px; }
 .csv-th { display: flex; align-items: center; gap: 2px; }
