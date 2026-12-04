@@ -1511,3 +1511,64 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .sidebar.collapsed .rail-items { flex: 1; min-height: 0; }
 .rail-footer, .sidebar-settings { flex-shrink: 0; }
 .sidebar-settings { justify-content: flex-start; }
+
+/* ---------- Note types ---------- */
+
+/* A JSON or plain-text note's badge shows its kind's icon instead of a letter. */
+.note-icon .icon, .note-icon.typed .icon { width: 13px; height: 13px; }
+.rail-btn.note-icon > span { display: inline-flex; align-items: center; justify-content: center; }
+
+.history-raw { margin: 0; font: 13px/1.5 'SFMono-Regular', Consolas, Menlo, monospace; white-space: pre-wrap; }
+
+/* JSON toolbar: text buttons and a validity marker. */
+.tool-btn.text-tool { padding: 0 8px; font-size: 13px; color: var(--text); }
+.tool-btn.text-tool:disabled { opacity: 0.45; cursor: default; }
+.json-status { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.json-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.json-status.ok::before { background: #22a06b; }
+.json-status.bad { color: var(--danger); }
+.json-status.bad::before { background: var(--danger); }
+
+/* JSON tree view. */
+.json-pane { padding: 0; }
+.json-tree { font: 13px/1.6 'SFMono-Regular', Consolas, Menlo, monospace; padding-bottom: 24px; }
+.json-bar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--border-soft);
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+.json-bar button {
+  padding: 3px 9px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
+}
+.json-bar button:hover { background: var(--bg-hover); }
+.json-bar .json-path { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin-left: auto; }
+.json-path code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.json-path .icon { width: 12px; height: 12px; flex-shrink: 0; }
+.json-row { display: flex; align-items: baseline; gap: 6px; padding-right: 12px; cursor: default; white-space: nowrap; }
+.json-row:hover { background: var(--bg-hover); }
+.json-row.selected { background: var(--bg-active); }
+.json-caret { display: inline-flex; width: 14px; flex-shrink: 0; align-self: center; color: var(--text-muted); cursor: pointer; transition: transform 0.12s; }
+.json-caret.open { transform: rotate(90deg); }
+.json-caret .icon { width: 12px; height: 12px; }
+.json-key { color: var(--accent); }
+.json-index { color: var(--text-muted); }
+.json-colon { margin-left: -4px; color: var(--text-muted); }
+.json-summary { color: var(--text-muted); }
+.json-type { margin-left: 8px; font-size: 11px; color: var(--text-faint); font-family: system-ui, sans-serif; }
+.json-value { overflow: hidden; text-overflow: ellipsis; }
+.json-value.string { color: #1a7f37; }
+.json-value.number { color: #0550ae; }
+.json-value.boolean { color: #8250df; }
+.json-value.null { color: var(--text-faint); font-style: italic; }
+:root[data-theme='dark'] .json-value.string { color: #7ee787; }
+:root[data-theme='dark'] .json-value.number { color: #79c0ff; }
+:root[data-theme='dark'] .json-value.boolean { color: #d2a8ff; }
+.json-empty { padding: 16px; color: var(--text-muted); }
+.json-error { display: flex; flex-direction: column; gap: 4px; margin: 16px; padding: 12px 14px; border-left: 3px solid var(--danger); background: var(--bg-hover); border-radius: 4px; font-size: 13px; }
+.json-error strong { color: var(--danger); }
+@media (max-width: 700px) {
+  /* Room for the JSON tools on phones: the validity marker shows as its dot only. */
+  .json-status { font-size: 0; gap: 0; }
+}

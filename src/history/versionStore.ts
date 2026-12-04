@@ -1,3 +1,5 @@
+import type { NoteType } from '../types';
+
 /**
  * Past versions of each note, kept in this browser's IndexedDB (they can outgrow localStorage).
  * History is per browser: it isn't part of the synced notes.json.
@@ -11,6 +13,9 @@ export interface Version {
   content: string;
   /** Set on the version saved when a note is deleted: the folder it was in. */
   deletedFrom?: { folderId: string | null };
+  /** Also set on that version, for non-Markdown notes: their kind and name, so a restore brings them back as they were. */
+  noteType?: NoteType;
+  title?: string;
 }
 
 /** Newest versions kept per note; older ones are thinned out (see prune). */

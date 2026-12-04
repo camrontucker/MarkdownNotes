@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { deleteHistory, listVersions, type Version } from '../history/versionStore';
 import { renderMarkdown } from '../markdownRender';
-import { titleOf } from '../noteText';
-import type { BinnedFolder, Note, Tombstones } from '../types';
+import { noteTitle } from '../noteText';
+import type { BinnedFolder, Note, NoteType, Tombstones } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
 
@@ -11,6 +11,8 @@ export interface RestoredNote {
   content: string;
   folderId: string | null;
   createdAt: number;
+  type?: NoteType;
+  title?: string;
 }
 
 interface DeletedNote {
@@ -52,7 +54,11 @@ const asRestored = (item: DeletedNote): RestoredNote => ({
   content: item.last.content,
   folderId: item.last.deletedFrom?.folderId ?? null,
   createdAt: item.firstAt,
+  ...(item.last.noteType ? { type: item.last.noteType, title: item.last.title } : {}),
 });
+
+/** A deleted note's name, by the same rule as a live note's. */
+const deletedTitle = (v: Version) => noteTitle({ content: v.content, type: v.noteType, title: v.title });
 
 /** Deleted notes and folders, kept in this browser until deleted forever. */
 export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFolder, onForgetFolder, onClose }: TrashPanelProps) {
@@ -126,7 +132,7 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
     setConfirmEmpty(false);
   }
 
-  const nameOf = (item: BinItem) => (item.kind === 'note' ? titleOf(item.last.content) : item.entry.folders[0].name);
+  const nameOf = (item: BinItem) => (item.kind === 'note' ? deletedTitle(item.last) : item.entry.folders[0].name);
 
   return (
     <>
@@ -178,7 +184,11 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
                   </button>
                 </div>
                 {selected.kind === 'note' ? (
-                  <div className="history-preview markdown-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.last.content) }} />
+                  selected.last.noteType ? (
+                    <pre className="history-preview history-raw">{selected.last.content}</pre>
+                  ) : (
+                    <div className="history-preview markdown-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.last.content) }} />
+                  )
                 ) : (
                   <FolderContents item={selected} />
                 )}
@@ -223,7 +233,7 @@ function FolderContents({ item }: { item: DeletedFolder }) {
       walk(f.id, depth + 1);
     }
     for (const n of item.notes.filter((n) => n.last.deletedFrom?.folderId === folderId)) {
-      rows.push({ depth, note: titleOf(n.last.content), key: n.id });
+      rows.push({ depth, note: deletedTitle(n.last), key: n.id });
     }
   };
   walk(folders[0].id, 0);

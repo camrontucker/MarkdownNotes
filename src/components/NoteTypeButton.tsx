@@ -1,0 +1,42 @@
+import { useState } from 'react';
+import { NOTE_TYPES, typeInfo } from '../noteText';
+import type { NoteType } from '../types';
+import { ContextMenu } from './ContextMenu';
+import { Icon } from './Icon';
+
+/** Toolbar button showing the note's kind; its menu changes it (the text is kept as it is). */
+export function NoteTypeButton({ type, onChange }: { type: NoteType; onChange: (type: NoteType) => void }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const info = typeInfo(type);
+  return (
+    <>
+      <button
+        className={`tool-btn menu-btn note-type-btn ${menu ? 'open' : ''}`}
+        title={`Note type: ${info.label}`}
+        onClick={(e) => {
+          if (menu) return setMenu(null);
+          const rect = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: rect.left, y: rect.bottom + 4 });
+        }}
+      >
+        <Icon name={info.icon} />
+        <span className="chevron">
+          <Icon name="chevron-down" />
+        </span>
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          actions={NOTE_TYPES.map((t) => ({
+            label: t.label,
+            icon: <Icon name={t.icon} />,
+            active: t.id === type,
+            run: () => onChange(t.id),
+          }))}
+        />
+      )}
+    </>
+  );
+}

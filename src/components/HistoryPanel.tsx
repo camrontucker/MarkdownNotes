@@ -9,6 +9,8 @@ interface HistoryProps {
   noteId: string;
   content: string;
   onRestore: (content: string) => void;
+  /** JSON and plain-text notes: previews show the text as it is rather than rendered Markdown. */
+  plain?: boolean;
 }
 
 /** Toolbar button that opens the note's version history. */
@@ -36,7 +38,7 @@ function when(at: number) {
   return `${date.toLocaleDateString([], { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })}, ${time}`;
 }
 
-function HistoryPanel({ noteId, content, onRestore, onClose }: HistoryProps & { onClose: () => void }) {
+function HistoryPanel({ noteId, content, onRestore, plain = false, onClose }: HistoryProps & { onClose: () => void }) {
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [selected, setSelected] = useState<Version | null>(null);
   const [view, setView] = useState<'changes' | 'preview'>('changes');
@@ -137,7 +139,11 @@ function HistoryPanel({ noteId, content, onRestore, onClose }: HistoryProps & { 
                     ))}
                   </pre>
                 ) : (
-                  <div className="history-preview markdown-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.content) }} />
+                  plain ? (
+                    <pre className="history-preview history-raw">{selected.content}</pre>
+                  ) : (
+                    <div className="history-preview markdown-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.content) }} />
+                  )
                 )}
               </div>
             )}

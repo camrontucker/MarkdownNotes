@@ -1,6 +1,12 @@
+/** What kind of text a note holds; decides its editor and preview. Unset means Markdown (notes from before types). */
+export type NoteType = 'markdown' | 'json' | 'text';
+
 export interface Note {
   id: string;
   content: string;
+  type?: NoteType;
+  /** The name of a non-Markdown note (a Markdown note's name is its first line). */
+  title?: string;
   folderId: string | null;
   createdAt: number;
   updatedAt: number;

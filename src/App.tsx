@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { downloadBackup, mergeById, readBackup } from './backup';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Editor } from './components/Editor';
@@ -9,20 +9,25 @@ import { TrashPanel } from './components/TrashPanel';
 import { SyncBanner } from './components/SyncBanner';
 import { isMobileScreen, MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { placeAt, wouldCreateCycle } from './folderTree';
-import { titleOf, withTitle } from './noteText';
+import { noteTitle, renamed, starterContent, titleOf, typeOf } from './noteText';
+import { NoteTypeButton } from './components/NoteTypeButton';
 import { useStoredList, useStoredNumber } from './storage';
 import { useSync } from './useSync';
 import { useNotesStore } from './useNotesStore';
 import { useVersionCapture } from './history/useVersionCapture';
 import { HistoryButton } from './components/HistoryPanel';
-import type { BinnedFolder, Folder, ItemRef, Note } from './types';
+import type { BinnedFolder, Folder, ItemRef, Note, NoteType } from './types';
 import { useSettings } from './useSettings';
 import './App.css';
 
-function newNote(folderId: string | null): Note {
+function newNote(folderId: string | null, type: NoteType = 'markdown'): Note {
   const now = Date.now();
-  return { id: crypto.randomUUID(), content: '# Untitled\n\n', folderId, createdAt: now, updatedAt: now, order: firstOrder() };
+  const kind = type === 'markdown' ? {} : { type, title: 'Untitled' };
+  return { id: crypto.randomUUID(), content: starterContent(type), ...kind, folderId, createdAt: now, updatedAt: now, order: firstOrder() };
 }
+
+/** JSON and plain-text notes load their editor the first time one is opened. */
+const CodeNoteEditor = lazy(() => import('./components/CodeNoteEditor'));
 
 /** An order below any assigned so far (those count up from 0), so new items appear first. */
 const firstOrder = () => -Date.now();
@@ -84,8 +89,8 @@ function App() {
 
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
-      const content = notes.find((n) => n.id === item.id)?.content ?? '';
-      return { message: `Delete "${titleOf(content)}"?`, detail: 'It moves to the Recycle bin (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
+      const note = notes.find((n) => n.id === item.id);
+      return { message: `Delete "${note ? noteTitle(note) : ''}"?`, detail: 'It moves to the Recycle bin (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
     }
     const name = folders.find((f) => f.id === item.id)?.name ?? '';
     const { folderIds, noteIds } = contentsOf(item.id);
@@ -124,8 +129,25 @@ function App() {
     setNotes((prev) => patchById(prev, id, { content, updatedAt: Date.now() }));
   }
 
-  function createNote(folderId: string | null) {
-    const note = newNote(folderId);
+  /**
+   * Changes a note's kind; the text stays as it is. Leaving Markdown keeps its heading as the name;
+   * coming back to Markdown, the name becomes the heading again unless the text already starts with one.
+   */
+  function changeType(note: Note, type: NoteType) {
+    const from = typeOf(note);
+    if (from === type) return;
+    let patch: Partial<Note>;
+    if (type === 'markdown') {
+      const hasHeading = /^\s*#/.test(note.content);
+      patch = { type: undefined, title: undefined, content: hasHeading ? note.content : `# ${noteTitle(note)}\n\n${note.content}` };
+    } else {
+      patch = { type, title: from === 'markdown' ? titleOf(note.content) : note.title };
+    }
+    setNotes((prev) => patchById(prev, note.id, { ...patch, updatedAt: Date.now() }));
+  }
+
+  function createNote(folderId: string | null, type?: NoteType) {
+    const note = newNote(folderId, type);
     setNotes((prev) => [note, ...prev]);
     setActiveId(note.id);
   }
@@ -138,7 +160,10 @@ function App() {
 
   function rename(item: ItemRef, name: string) {
     if (item.type === 'folder') setFolders((prev) => patchById(prev, item.id, { name }));
-    else editNote(item.id, withTitle(notes.find((n) => n.id === item.id)?.content ?? '', name));
+    else {
+      const note = notes.find((n) => n.id === item.id);
+      if (note) setNotes((prev) => patchById(prev, item.id, { ...renamed(note, name), updatedAt: Date.now() }));
+    }
   }
 
   /** Moves an item into `target` at `index` among its children (the end when omitted). */
@@ -279,13 +304,30 @@ function App() {
       )}
       {mobile && !collapsed && <div className="sidebar-backdrop" onClick={() => setCollapsed(true)} />}
       {!collapsed && !mobile && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
-      {activeNote ? (
+      {activeNote && typeOf(activeNote) !== 'markdown' ? (
+        <Suspense fallback={<div className="editor-area" />}>
+          <CodeNoteEditor
+            key={activeNote.id}
+            type={typeOf(activeNote)}
+            content={activeNote.content}
+            onChange={(content) => editNote(activeNote.id, content)}
+            theme={settings.theme}
+            reveal={reveal}
+            typeButton={<NoteTypeButton type={typeOf(activeNote)} onChange={(t) => changeType(activeNote, t)} />}
+            settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
+            historyButton={
+              <HistoryButton plain noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />
+            }
+          />
+        </Suspense>
+      ) : activeNote ? (
         <Editor
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
           theme={settings.theme}
           diagramStyle={settings.diagramStyle}
           reveal={reveal}
+          typeButton={<NoteTypeButton type="markdown" onChange={(t) => changeType(activeNote, t)} />}
           settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
           historyButton={
             <HistoryButton noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />

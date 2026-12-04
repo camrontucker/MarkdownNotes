@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { searchNotes } from '../noteSearch';
 import { childrenOf, flattenTree, pathTo, refOf, wouldCreateCycle } from '../folderTree';
-import { initialOf, titleOf } from '../noteText';
-import type { Folder, ItemRef, Note } from '../types';
+import { NOTE_TYPES, noteTitle } from '../noteText';
+import type { Folder, ItemRef, Note, NoteType } from '../types';
+import { NoteBadge } from './NoteBadge';
 import { CollapsedRail } from './CollapsedRail';
 import { ContextMenu, type MenuAction } from './ContextMenu';
 import { Icon } from './Icon';
@@ -30,7 +31,7 @@ interface SidebarProps {
   onToggleCollapsed: () => void;
   /** eveal: text to select in the editor, when opening a search result. */
   onSelect: (id: string, reveal?: string) => void;
-  onCreateNote: (folderId: Target) => void;
+  onCreateNote: (folderId: Target, type?: NoteType) => void;
   onCreateFolder: (parentId: Target) => string;
   onRename: (item: ItemRef, name: string) => void;
   onMove: (item: ItemRef, target: Target, index?: number) => void;
@@ -104,7 +105,10 @@ export function Sidebar({
   const openFolderIds = new Set(folders.filter((f) => !closed.has(f.id)).map((f) => f.id));
 
   function nameOf(item: ItemRef): string {
-    if (item.type === 'note') return titleOf(noteById.get(item.id)?.content ?? '');
+    if (item.type === 'note') {
+      const note = noteById.get(item.id);
+      return note ? noteTitle(note) : '';
+    }
     return folderById.get(item.id)?.name ?? '';
   }
 
@@ -125,10 +129,19 @@ export function Sidebar({
     });
   }
 
-  function createNoteIn(folderId: Target) {
-    onCreateNote(folderId);
+  function createNoteIn(folderId: Target, type?: NoteType) {
+    onCreateNote(folderId, type);
     openFolders(pathTo(folders, folderId));
   }
+
+  /** Menu items for creating the other kinds of note (the + buttons make Markdown notes). */
+  const otherKinds = (folderId: Target) =>
+    NOTE_TYPES.filter((t) => t.id !== 'markdown').map((t) => ({
+      label: `New ${t.label === 'JSON' ? 'JSON' : t.label.toLowerCase()} note`,
+      icon: <Icon name={t.icon} />,
+      menuOnly: true,
+      run: () => createNoteIn(folderId, t.id),
+    }));
 
   function createFolderIn(parentId: Target) {
     const id = onCreateFolder(parentId);
@@ -145,6 +158,7 @@ export function Sidebar({
       rename,
       { label: 'New folder', icon: <Icon name="folder" />, run: () => createFolderIn(item.id) },
       { label: 'New note', icon: '+', run: () => createNoteIn(item.id) },
+      ...otherKinds(item.id),
       { label: 'Delete folder', icon: '×', danger: true, run: () => onDelete(item) },
     ];
   }
@@ -313,11 +327,11 @@ export function Sidebar({
         {...itemProps(item)}
         {...rowDrop(item, note.folderId)}
       >
-        <span className={`note-icon ${active ? 'active' : ''}`}>{initialOf(note.content)}</span>
+        <NoteBadge note={note} className={`note-icon ${active ? 'active' : ''}`} />
         {renaming?.id === note.id ? (
           renderRenameInput(item)
         ) : (
-          <span className="note-item-title">{titleOf(note.content)}</span>
+          <span className="note-item-title">{noteTitle(note)}</span>
         )}
         {renderActions(item)}
       </div>
@@ -463,7 +477,7 @@ export function Sidebar({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setQuery('');
-            if (e.key === 'Enter' && results[0]) onSelect(results[0].note.id, results[0].firstMatch);
+            if (e.key === 'Enter' && results[0]) onSelect(results[0].note.id, results[0].firstMatch || undefined);
           }}
         />
       </div>
@@ -476,7 +490,7 @@ export function Sidebar({
             <button
               key={r.note.id}
               className={`search-result ${r.note.id === activeId ? 'active' : ''}`}
-              onClick={() => onSelect(r.note.id, r.firstMatch)}
+              onClick={() => onSelect(r.note.id, r.firstMatch || undefined)}
             >
               <span className="search-result-title">
                 {r.title}
@@ -503,6 +517,7 @@ export function Sidebar({
           y={notesMenu.y}
           onClose={() => setNotesMenu(null)}
           actions={[
+            ...otherKinds(null),
             { label: 'Export all notes', icon: <Icon name="download" />, run: onExport },
             { label: 'Import notes…', icon: <Icon name="upload" />, run: () => importInput.current?.click() },
             { label: 'Recycle bin', icon: <Icon name="trash" />, run: onOpenTrash },

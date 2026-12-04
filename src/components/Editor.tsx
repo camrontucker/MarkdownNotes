@@ -27,6 +27,8 @@ interface EditorProps {
   diagramStyle: DiagramStyle;
   settingsButton: React.ReactNode;
   historyButton: React.ReactNode;
+  /** Shows the note's kind and changes it. */
+  typeButton: React.ReactNode;
   /** Selects and scrolls to this text (case-insensitive), e.g. a search match. */
   reveal?: { text: string; n: number } | null;
 }
@@ -60,7 +62,7 @@ function blockCopyData(el: HTMLElement): CopyData {
   return { text: el.innerText.trim(), html: el.outerHTML };
 }
 
-export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, reveal }: EditorProps) {
+export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, typeButton, reveal }: EditorProps) {
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -279,6 +281,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   return (
     <div className="editor-area">
       <Toolbar blockLabel={blockTypeOf(cursor.text)} activeMarks={marks} listType={listTypeOf(cursor.text)} onRun={run} onPreview={previewCommand}>
+        {typeButton}
         {historyButton}
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button

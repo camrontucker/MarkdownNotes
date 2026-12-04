@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TreeEntry } from '../folderTree';
-import { initialOf, titleOf } from '../noteText';
+import { noteTitle } from '../noteText';
+import { NoteBadge } from './NoteBadge';
 import { Icon } from './Icon';
 
 interface CollapsedRailProps {
@@ -48,10 +49,10 @@ export function CollapsedRail({
             <button
               key={entry.note.id}
               className={`rail-btn note-icon ${entry.note.id === activeId ? 'active' : ''}`}
-              title={titleOf(entry.note.content)}
+              title={noteTitle(entry.note)}
               onClick={() => onSelectNote(entry.note.id)}
             >
-              {initialOf(entry.note.content)}
+              <NoteBadge note={entry.note} />
             </button>
           )
         )}
