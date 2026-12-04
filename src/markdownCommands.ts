@@ -195,7 +195,8 @@ export const redo: Command = (view) => {
 };
 /** Opens the drawing pad. The editor picks this command out and inserts the sketch once it's drawn. */
 export const sketch: Command = () => {};
-export const insertSketch = (source: string) => insertBlock(`\`\`\`sketch\n${source}\n\`\`\``);
+/** Inserts ready-made Markdown (a sketch, converted handwriting) as its own block at the caret. */
+export const insertMarkdownBlock = (markdown: string) => insertBlock(markdown);
 
 export const mermaid = insertBlock('```mermaid\ngraph TD\n  A[Start] --> B[End]\n```', 'graph TD');
 

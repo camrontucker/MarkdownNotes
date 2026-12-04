@@ -1717,3 +1717,29 @@ html, body { overflow: hidden; overscroll-behavior: none; }
   .sketch-bar .sketch-btn.primary { margin-left: auto; }
   .sketch-surface { padding: 4px; }
 }
+
+/* Handwriting to text, in the drawing pad. */
+.sketch-to-text { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 4px 10px; }
+.sketch-to-text .icon { width: 14px; height: 14px; }
+.sketch-to-text:disabled { opacity: 0.5; cursor: default; }
+.sketch-convert {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border); background: var(--bg-hover); box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.15);
+}
+.sketch-convert-status { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; }
+.sketch-convert-status.error { color: var(--danger); }
+.sketch-spinner {
+  width: 16px; height: 16px; flex-shrink: 0; border: 2px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; animation: sketch-spin 0.8s linear infinite;
+}
+@keyframes sketch-spin { to { transform: rotate(360deg); } }
+.sketch-progress { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.sketch-progress span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.sketch-convert-label { font-size: 13px; color: var(--text-muted); }
+.sketch-convert-text {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 15px; resize: vertical;
+}
+.sketch-convert-text:focus { outline: none; border-color: var(--accent); }
+.sketch-convert-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.sketch-convert-actions .sketch-btn:disabled { opacity: 0.5; cursor: default; }

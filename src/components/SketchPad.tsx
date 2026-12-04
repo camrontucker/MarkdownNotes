@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PEN_SIZES, SKETCH_COLORS, strokePath, type Sketch, type SketchColor, type Stroke } from '../sketch';
 import { Icon } from './Icon';
+import { recognize, type Progress } from '../handwriting';
 
 type Tool = 'pen' | 'eraser';
 
@@ -9,7 +10,16 @@ type Tool = 'pen' | 'eraser';
  * Once a pen has touched the pad, fingers scroll instead of drawing, so a resting palm leaves no marks.
  * `onDone` gets the finished sketch, or null when everything was erased.
  */
-export function SketchPad({ initial, onDone, onCancel }: { initial?: Sketch; onDone: (sketch: Sketch | null) => void; onCancel: () => void }) {
+export function SketchPad({ initial, onDone, onCancel }: {
+  initial?: Sketch;
+  /** The finished sketch (null: none, e.g. all erased or replaced by text), and text converted from it to put after it. */
+  onDone: (sketch: Sketch | null, text?: string) => void;
+  onCancel: () => void;
+}) {
+  const [convert, setConvert] = useState<
+    { phase: 'working'; progress: Progress | null } | { phase: 'result'; text: string } | { phase: 'error'; message: string } | null
+  >(null);
+  const converting = useRef(0);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<SVGPathElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(initial ? { width: initial.width, height: initial.height } : null);
@@ -50,8 +60,45 @@ export function SketchPad({ initial, onDone, onCancel }: { initial?: Sketch; onD
     onDone(strokes.length ? { ...size, strokes } : null);
   }
 
+  async function toText() {
+    if (!size || !strokes.length) return;
+    const run = ++converting.current;
+    setConvert({ phase: 'working', progress: null });
+    try {
+      const text = await recognize({ ...size, strokes }, (progress) => {
+        if (converting.current === run) setConvert({ phase: 'working', progress });
+      });
+      if (converting.current === run) setConvert({ phase: 'result', text });
+    } catch (err) {
+      if (converting.current !== run) return;
+      const offline = !navigator.onLine;
+      setConvert({
+        phase: 'error',
+        message: offline
+          ? 'The handwriting reader is downloaded the first time it is used, which needs a connection. Try again when you are online.'
+          : `The handwriting couldn't be read: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+  }
+  const closeConvert = () => {
+    converting.current++;
+    setConvert(null);
+  };
+
+  function progressText(p: Progress | null) {
+    if (!p) return 'Getting ready…';
+    if (p.stage === 'download') return `Downloading the handwriting reader (first time only)… ${p.percent}%`;
+    if (p.stage === 'starting') return 'Starting the handwriting reader…';
+    return p.parts > 1 ? `Reading line ${p.part} of ${p.parts}…` : 'Reading…';
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // While the text panel is open, keys belong to it.
+      if (convert) {
+        if (e.key === 'Escape') closeConvert();
+        return;
+      }
       if (e.key === 'Escape') cancel();
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
@@ -194,6 +241,10 @@ export function SketchPad({ initial, onDone, onCancel }: { initial?: Sketch; onD
           >
             <Icon name="expand" />
           </button>
+          <button className="sketch-btn sketch-to-text" title="Convert handwriting to text" disabled={!strokes.length || !!convert} onClick={() => void toText()}>
+            <Icon name="type" />
+            To text
+          </button>
         </div>
         <button className="sketch-btn primary" onClick={done}>
           Done
@@ -219,6 +270,71 @@ export function SketchPad({ initial, onDone, onCancel }: { initial?: Sketch; onD
           </svg>
         )}
       </div>
+      {convert && (
+        <div className="sketch-convert" role="region" aria-label="Handwriting to text">
+          {convert.phase === 'working' && (
+            <>
+              <p className="sketch-convert-status">
+                <span className="sketch-spinner" />
+                {progressText(convert.progress)}
+              </p>
+              {convert.progress?.stage === 'download' && (
+                <div className="sketch-progress">
+                  <span style={{ width: `${convert.progress.percent}%` }} />
+                </div>
+              )}
+              <div className="sketch-convert-actions">
+                <button className="sketch-btn" onClick={closeConvert}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {convert.phase === 'error' && (
+            <>
+              <p className="sketch-convert-status error">{convert.message}</p>
+              <div className="sketch-convert-actions">
+                <button className="sketch-btn" onClick={closeConvert}>
+                  Close
+                </button>
+                <button className="sketch-btn primary" onClick={() => void toText()}>
+                  Try again
+                </button>
+              </div>
+            </>
+          )}
+          {convert.phase === 'result' && (
+            <>
+              <label className="sketch-convert-label" htmlFor="sketch-text">
+                {convert.text ? 'Check the text, then choose where it goes' : 'No writing was recognised. You can type the text here.'}
+              </label>
+              <textarea
+                id="sketch-text"
+                className="sketch-convert-text"
+                value={convert.text}
+                rows={Math.min(8, Math.max(3, convert.text.split('\n').length + 1))}
+                onChange={(e) => setConvert({ phase: 'result', text: e.target.value })}
+              />
+              <div className="sketch-convert-actions">
+                <button className="sketch-btn" onClick={closeConvert}>
+                  Back
+                </button>
+                <button
+                  className="sketch-btn"
+                  disabled={!convert.text.trim() || !size}
+                  title="Keep the drawing and add the text after it"
+                  onClick={() => size && onDone({ ...size, strokes }, convert.text.trim())}
+                >
+                  Keep drawing too
+                </button>
+                <button className="sketch-btn primary" disabled={!convert.text.trim()} onClick={() => onDone(null, convert.text.trim())}>
+                  Replace with text
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

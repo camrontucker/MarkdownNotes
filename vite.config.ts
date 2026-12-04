@@ -11,7 +11,13 @@ function serviceWorker(): Plugin {
     name: 'service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const files = ['./', ...Object.keys(bundle).map((f) => `./${f}`)]
+      // Very large files (the handwriting engine) are left out of the install, so everyone doesn't download
+      // them up front; the handwriting reader fetches and caches them the first time it's used.
+      const size = (f: string) => {
+        const item = bundle[f]
+        return item.type === 'asset' ? (typeof item.source === 'string' ? item.source.length : item.source.byteLength) : item.code.length
+      }
+      const files = ['./', ...Object.keys(bundle).filter((f) => size(f) < 2_000_000).map((f) => `./${f}`)]
       const version = Object.keys(bundle).filter((f) => f.startsWith('assets/')).sort().join('|')
       this.emitFile({
         type: 'asset',
@@ -31,7 +37,6 @@ function hash(s: string) {
 const SW_TEMPLATE = `// Generated at build time (see vite.config.ts).
 const FILES = __FILES__;
 const CACHE = 'mdnotes-' + __VERSION__;
-
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -62,6 +67,7 @@ self.addEventListener('fetch', (event) => {
   // Built files have content hashes in their names, so a cached copy is always right.
   // ignoreVary: files were cached from plain requests, but the page's module scripts are requested with an
   // Origin header, and a server's "Vary: Origin" would otherwise make every lookup miss.
+  // (The large files left out at install, the handwriting engine, are cached by the handwriting reader itself.)
   event.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req)));
 });
 `

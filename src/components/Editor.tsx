@@ -275,17 +275,22 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     setSketching({ index, initial: parseSketch(decodeURIComponent(el.dataset.source ?? '')) });
   }
 
-  /** Puts the finished drawing into the note (or removes it when it was all erased), as one undoable change. */
-  function finishSketch(sketch: Sketch | null) {
+  /**
+   * Puts the finished drawing into the note, followed by any text converted from it, as one undoable
+   * change. With neither (all erased), an existing sketch is removed.
+   */
+  function finishSketch(sketch: Sketch | null, text?: string) {
     const target = sketching;
     setSketching(null);
     const view = editorRef.current?.view;
     if (!view || !target) return;
+    const fence = sketch ? `\`\`\`sketch\n${serializeSketch(sketch)}\n\`\`\`` : '';
+    const markdown = [fence, text ?? ''].filter(Boolean).join('\n\n');
     if (target.index === undefined) {
-      if (!sketch) return;
+      if (!markdown) return;
       const at = Math.min(target.at ?? 0, view.state.doc.length);
       view.dispatch({ selection: EditorSelection.cursor(at) });
-      md.insertSketch(serializeSketch(sketch))(view);
+      md.insertMarkdownBlock(markdown)(view);
       return;
     }
     const doc = view.state.doc.toString();
@@ -294,8 +299,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     if (!match) return;
     const from = match.index;
     const indent = match[1];
-    const block = `\`\`\`sketch\n${serializeSketch(sketch ?? { width: 0, height: 0, strokes: [] })}\n\`\`\``;
-    const insert = sketch ? `${block.split('\n').map((line) => indent + line).join('\n')}\n` : '';
+    const insert = markdown ? `${markdown.split('\n').map((line) => (line ? indent + line : line)).join('\n')}\n` : '';
     view.dispatch({ changes: { from, to: from + match[0].length, insert } });
   }
 
