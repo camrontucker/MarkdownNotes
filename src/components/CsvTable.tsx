@@ -226,8 +226,10 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
         // Undo / redo the note while the table (not a cell) has focus.
         if (editing || !(e.ctrlKey || e.metaKey)) return;
         const key = e.key.toLowerCase();
-        if (key === 'z' && !e.shiftKey) (e.preventDefault(), onUndo());
-        else if (key === 'y' || (key === 'z' && e.shiftKey)) (e.preventDefault(), onRedo());
+        const action = key === 'z' && !e.shiftKey ? onUndo : key === 'y' || key === 'z' ? onRedo : null;
+        if (!action) return;
+        e.preventDefault();
+        action();
       }}
       tabIndex={-1}
     >
