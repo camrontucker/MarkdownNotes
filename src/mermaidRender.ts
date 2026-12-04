@@ -32,14 +32,11 @@ let counter = 0;
 const cache = new Map<string, string>();
 
 /**
- * Mermaid is large (5 MB), so rather than bundling it into the single HTML file it's fetched from a CDN
- * the first time a note has a diagram. Diagrams need a connection; everything else works offline.
- * The `mermaid` package is only a dev dependency, for its types.
+ * Mermaid is large, so it's built into separate files that load the first time a note has a diagram.
+ * They come from this site (not a CDN), and the service worker caches them, so diagrams work offline too.
  */
-const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
-
 function load(): Promise<Mermaid> {
-  loading ??= (import(/* @vite-ignore */ MERMAID_URL) as Promise<{ default: Mermaid }>).then(
+  loading ??= import('mermaid').then(
     (m) => m.default,
     (err) => {
       loading = null; // try again next time, e.g. once back online

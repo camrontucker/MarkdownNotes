@@ -26,11 +26,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Only the self-contained page is published.
-      - run: mkdir site && cp dist/index.html site/
+      # The page plus its split-out files (loaded on first use) and the offline service worker.
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: dist
 
   deploy:
     needs: build

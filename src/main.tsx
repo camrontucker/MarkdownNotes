@@ -14,6 +14,10 @@ document.head.append(icon)
 
 // A cloud sign-in popup returning here hands its result to the app window instead of starting the app.
 if (!completeSignInPopup()) {
+  // Caches the whole app after the first visit so it works offline (built site only; see vite.config.ts).
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {})
+  }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
