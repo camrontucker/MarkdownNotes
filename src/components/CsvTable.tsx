@@ -235,9 +235,16 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
     >
       <div className="json-bar">
         <input className="csv-filter" type="search" placeholder="Filter rows" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <label className="csv-option">
+        <label
+          className="csv-option"
+          title={
+            hasHeader
+              ? 'The first line is shown as the column headings (and renamed by clicking them). Untick to list it as an ordinary row.'
+              : 'The first line is listed as an ordinary row. Tick to show it as the column headings instead.'
+          }
+        >
           <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
-          Header row
+          First row is headings
         </label>
         <span className="csv-meta">
           {view.body.length === total ? `${total} rows` : `${view.body.length} of ${total} rows`} · {width} columns · {NAMES[data.delimiter] ?? data.delimiter}
