@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { Marked, type TokenizerAndRendererExtension } from 'marked';
+import { parseSketch, sketchSvg } from './sketch';
 
 export const PANEL_KINDS = ['info', 'note', 'success', 'warning', 'error'] as const;
 export const COLORS = ['grey', 'blue', 'green', 'yellow', 'red', 'purple'] as const;
@@ -101,6 +102,10 @@ const marked = new Marked({
     // Mermaid diagrams are drawn after rendering (see mermaidRender); until then the source shows as code.
     // The source is URI-encoded: the sanitizer drops attributes containing "-->", a common mermaid arrow.
     code({ text, lang }) {
+      // Sketches are drawn as SVG; tapping one in the preview opens it for drawing.
+      if (lang?.trim() === 'sketch') {
+        return `<div class="md-sketch" contenteditable="false" title="Tap to draw" data-source="${encodeURIComponent(text)}">${sketchSvg(parseSketch(text))}<wbr></div>`;
+      }
       if (lang?.trim() !== 'mermaid') return false;
       return `<div class="md-mermaid" contenteditable="false" data-source="${encodeURIComponent(text)}"><pre><code>${escapeHtml(text)}</code></pre></div>`;
     },

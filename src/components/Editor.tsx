@@ -6,6 +6,9 @@ import { EditorView, keymap } from '@codemirror/view';
 import { extendedHighlighting } from '../editorHighlighting';
 import { listTypeOf, marksInPreview, marksInSource, type Mark } from '../activeMarks';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
+import * as md from '../markdownCommands';
+import { parseSketch, serializeSketch, type Sketch } from '../sketch';
+import { SketchPad } from './SketchPad';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
 import { mermaidSource, renderMermaid, type DiagramStyle } from '../mermaidRender';
@@ -77,6 +80,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   const [cursor, setCursor] = useState(() => ({ line: 1, column: 1, text: content.split('\n')[0] }));
   const [marks, setMarks] = useState<Set<Mark>>(() => new Set());
+  /** The sketch open in the drawing pad: a new one to insert at `at`, or the `index`-th one in the note. */
+  const [sketching, setSketching] = useState<{ at?: number; index?: number; initial?: Sketch } | null>(null);
   const [hoveredBlock, setHoveredBlock] = useState<{ el: HTMLElement; top: number; right: number } | null>(null);
   const [hoveredCell, setHoveredCell] = useState<HTMLTableCellElement | null>(null);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
@@ -254,9 +259,50 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     command(quiet);
   }
 
+  /** Opens the drawing pad for a new sketch, to go where the caret is (in the editor or the preview). */
+  function startSketch(view: EditorView) {
+    const preview = previewRef.current;
+    restoreFromPreview(view);
+    const range = preview && document.activeElement === preview ? sourceRangeOf(preview, view.state.doc.toString()) : null;
+    setSketching({ at: range ? range.to : view.state.selection.main.head });
+  }
+
+  /** Opens the sketch tapped in the preview. */
+  function openSketch(el: HTMLElement) {
+    const preview = previewRef.current;
+    if (!preview) return;
+    const index = [...preview.querySelectorAll('.md-sketch')].indexOf(el);
+    setSketching({ index, initial: parseSketch(decodeURIComponent(el.dataset.source ?? '')) });
+  }
+
+  /** Puts the finished drawing into the note (or removes it when it was all erased), as one undoable change. */
+  function finishSketch(sketch: Sketch | null) {
+    const target = sketching;
+    setSketching(null);
+    const view = editorRef.current?.view;
+    if (!view || !target) return;
+    if (target.index === undefined) {
+      if (!sketch) return;
+      const at = Math.min(target.at ?? 0, view.state.doc.length);
+      view.dispatch({ selection: EditorSelection.cursor(at) });
+      md.insertSketch(serializeSketch(sketch))(view);
+      return;
+    }
+    const doc = view.state.doc.toString();
+    // Sketch blocks in order, including indented ones (in a list item).
+    const match = [...doc.matchAll(/^([ \t]*)```sketch[^\S\n]*\n[\s\S]*?^[ \t]*```[^\S\n]*$\n?/gm)][target.index];
+    if (!match) return;
+    const from = match.index;
+    const indent = match[1];
+    const block = `\`\`\`sketch\n${serializeSketch(sketch ?? { width: 0, height: 0, strokes: [] })}\n\`\`\``;
+    const insert = sketch ? `${block.split('\n').map((line) => indent + line).join('\n')}\n` : '';
+    view.dispatch({ changes: { from, to: from + match[0].length, insert } });
+  }
+
   function run(command: Command) {
     const view = editorRef.current?.view;
     if (!view) return;
+    if (command === md.sketch) return startSketch(view);
     const previewed = restoreFromPreview(view);
     if (previewed) {
       command(view);
@@ -358,6 +404,10 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   previewRef.current.innerHTML = html;
                   void renderMermaid(previewRef.current, theme, diagramStyle);
                 }}
+                onClick={(e) => {
+                  const sketch = (e.target as HTMLElement).closest<HTMLElement>('.md-sketch');
+                  if (sketch) openSketch(sketch);
+                }}
                 onInput={(e) => {
                   autoFormatOnInput(e.currentTarget, e.nativeEvent as InputEvent);
                   syncFromPreview();
@@ -392,6 +442,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
           </>
         )}
       </div>
+      {sketching && <SketchPad initial={sketching.initial} onDone={finishSketch} onCancel={() => setSketching(null)} />}
     </div>
   );
 }

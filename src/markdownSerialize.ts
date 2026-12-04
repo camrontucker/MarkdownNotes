@@ -68,6 +68,12 @@ turndown.addRule('mermaid', {
   replacement: (_content, node) => `\n\n\`\`\`mermaid\n${decodeURIComponent(node.dataset.source ?? '').replace(/\n$/, '')}\n\`\`\`\n\n`,
 });
 
+// The sketch's <wbr> keeps turndown from treating it (it has no text) as blank and dropping it.
+turndown.addRule('sketch', {
+  filter: hasClass('md-sketch'),
+  replacement: (_content, node) => `\n\n\`\`\`sketch\n${decodeURIComponent(node.dataset.source ?? '').replace(/\n$/, '')}\n\`\`\`\n\n`,
+});
+
 turndown.addRule('status', {
   filter: hasClass('md-status'),
   replacement: (content, node) => `:status[${content}]{${node.dataset.color}}`,

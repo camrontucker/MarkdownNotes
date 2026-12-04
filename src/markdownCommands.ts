@@ -193,5 +193,9 @@ export const redo: Command = (view) => {
   cmRedo(view);
   view.focus();
 };
+/** Opens the drawing pad. The editor picks this command out and inserts the sketch once it's drawn. */
+export const sketch: Command = () => {};
+export const insertSketch = (source: string) => insertBlock(`\`\`\`sketch\n${source}\n\`\`\``);
+
 export const mermaid = insertBlock('```mermaid\ngraph TD\n  A[Start] --> B[End]\n```', 'graph TD');
 

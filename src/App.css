@@ -1683,3 +1683,37 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .csv-start .icon { width: 15px; height: 15px; }
 /* Phones: no hover, so the column buttons always show. */
 @media (hover: none) { .csv-th-btn { opacity: 1; } }
+
+/* Sketches: freehand drawings in Markdown notes. */
+.md-sketch { margin: 12px 0; cursor: pointer; border-radius: 6px; max-width: 100%; }
+.md-sketch svg { display: block; max-width: 100%; height: auto; color: var(--text); }
+.md-sketch:hover { box-shadow: 0 0 0 1px var(--border); }
+.sketch-pad {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.sketch-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.sketch-tools { display: flex; align-items: center; gap: 2px; flex: 1; justify-content: center; flex-wrap: wrap; }
+.sketch-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--border); }
+.sketch-btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.sketch-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sketch-color, .sketch-size {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border: none; border-radius: 50%; background: none; cursor: pointer;
+}
+.sketch-color span { width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
+.sketch-color.active, .sketch-size.active { box-shadow: inset 0 0 0 2px var(--accent); }
+.sketch-size span { border-radius: 50%; background: var(--text); }
+.sketch-surface { flex: 1; overflow: auto; padding: 8px; -webkit-user-select: none; user-select: none; }
+.sketch-canvas {
+  display: block; margin: 0 auto; border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.2px);
+}
+@media (max-width: 700px) {
+  .sketch-bar { flex-wrap: wrap; }
+  .sketch-tools { order: 3; flex-basis: 100%; }
+  .sketch-bar .sketch-btn.primary { margin-left: auto; }
+  .sketch-surface { padding: 4px; }
+}

@@ -71,6 +71,7 @@ const TOOL_GROUPS: Tool[][] = [
     },
   ],
   [
+    { title: 'Draw', icon: 'pencil', run: md.sketch },
     { title: 'Emoji', icon: 'smile', layout: 'grid', items: EMOJIS.map((e) => ({ label: e, run: md.emoji(e) })) },
     {
       title: 'Table',
@@ -98,6 +99,7 @@ const TOOL_GROUPS: Tool[][] = [
         { label: 'Columns', icon: <Icon name="columns" />, run: md.columns },
         { label: 'Code block', icon: <Icon name="code" />, run: md.codeBlock },
         { label: 'Mermaid diagram', icon: <Icon name="diagram" />, run: md.mermaid },
+        { label: 'Sketch', icon: <Icon name="pencil" />, run: md.sketch },
         { label: 'Divider', icon: <Icon name="divider" />, run: md.divider },
         { label: 'Date', icon: <Icon name="calendar" />, run: md.date },
       ],
