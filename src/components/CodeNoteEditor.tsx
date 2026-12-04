@@ -13,6 +13,8 @@ import type { Theme } from '../useTheme';
 import { copyToClipboard, CopyButton } from './CopyButton';
 import { Icon } from './Icon';
 import { JsonTree } from './JsonTree';
+import { CsvTable } from './CsvTable';
+import { parseCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
 import { ResizeHandle } from './ResizeHandle';
 
 interface CodeNoteEditorProps {
@@ -60,17 +62,22 @@ function sortYaml(yaml: YamlModule, text: string) {
   return doc.toString();
 }
 
-/** What a tool gets: the note's text, its parsed value, and the YAML library (loaded for YAML notes). */
+/** What a tool gets: the note's text, its parsed value, CSV rows (CSV notes), and the YAML library once loaded. */
 interface ToolInput {
   text: string;
   value: Json;
-  yaml: YamlModule;
+  rows: string[][];
+  yaml: YamlModule | null;
 }
 
-/** A toolbar action that needs valid content: `rewrite` replaces the note (undoably), `copy` puts text on the clipboard. */
+/**
+ * A toolbar action that needs valid content: `rewrite` replaces the note (undoably), `copy` puts text
+ * on the clipboard. `needsYaml` tools wait for the YAML library.
+ */
 interface Tool {
   label: string;
   title: string;
+  needsYaml?: boolean;
   rewrite?: (input: ToolInput) => string;
   copy?: (input: ToolInput) => string;
 }
@@ -79,17 +86,23 @@ const JSON_TOOLS: Tool[] = [
   { label: 'Format', title: 'Format with 2-space indents', rewrite: ({ value }) => JSON.stringify(value, null, 2) + '\n' },
   { label: 'Compact', title: 'Put it all on one line', rewrite: ({ value }) => JSON.stringify(value) },
   { label: 'Sort keys', title: 'Sort object keys A–Z, at every level', rewrite: ({ value }) => JSON.stringify(sortKeys(value), null, 2) + '\n' },
-  { label: 'Copy as YAML', title: 'Copy this JSON as YAML', copy: ({ value, yaml }) => yaml.stringify(value) },
+  { label: 'Copy as YAML', title: 'Copy this JSON as YAML', needsYaml: true, copy: ({ value, yaml }) => yaml!.stringify(value) },
 ];
 
 // YAML rewrites go through the parsed document, so comments are kept.
 const YAML_TOOLS: Tool[] = [
-  { label: 'Format', title: 'Tidy indents and spacing (comments are kept)', rewrite: ({ text, yaml }) => yaml.parseDocument(text).toString() },
-  { label: 'Sort keys', title: 'Sort keys A–Z, at every level (comments are kept)', rewrite: ({ text, yaml }) => sortYaml(yaml, text) },
+  { label: 'Format', title: 'Tidy indents and spacing (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => yaml!.parseDocument(text).toString() },
+  { label: 'Sort keys', title: 'Sort keys A–Z, at every level (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => sortYaml(yaml!, text) },
   { label: 'Copy as JSON', title: 'Copy this YAML as formatted JSON', copy: ({ value }) => JSON.stringify(value, null, 2) },
 ];
 
-const FORMAT_NAME: Partial<Record<NoteType, string>> = { json: 'JSON', yaml: 'YAML' };
+const CSV_TOOLS: Tool[] = [
+  { label: 'Copy as JSON', title: 'Copy the rows as JSON objects, keyed by the first row', copy: ({ value }) => JSON.stringify(value, null, 2) },
+  { label: 'Copy as Markdown', title: 'Copy as a Markdown table, to paste into a note', copy: ({ rows }) => rowsToMarkdown(rows) },
+];
+
+const TOOLS: Partial<Record<NoteType, Tool[]>> = { json: JSON_TOOLS, yaml: YAML_TOOLS, csv: CSV_TOOLS };
+const FORMAT_NAME: Partial<Record<NoteType, string>> = { json: 'JSON', yaml: 'YAML', csv: 'CSV' };
 
 /** The YAML library once loaded (null until then); YAML notes and "Copy as YAML" need it. */
 function useYaml(needed: boolean) {
@@ -138,7 +151,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const yaml = useYaml(structured);
+  const yaml = useYaml(type === 'json' || type === 'yaml');
   const yamlRef = useRef(yaml);
   useEffect(() => {
     yamlRef.current = yaml;
@@ -147,11 +160,21 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     if (yaml && view && type === 'yaml') view.dispatch({});
   }, [yaml, type]);
 
+  const csv = useMemo((): CsvData | { error: string } | null => {
+    if (type !== 'csv' || !content.trim()) return null;
+    try {
+      return parseCsv(content);
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  }, [type, content]);
+
   const parsed: Parsed | undefined = useMemo(() => {
     if (type === 'json') return parseJson(content);
     if (type === 'yaml') return yaml ? parseYaml(yaml, content) : undefined; // undefined: still loading
+    if (type === 'csv') return !csv ? null : 'error' in csv ? csv : { value: rowsToObjects(csv.rows) };
     return null;
-  }, [type, content, yaml]);
+  }, [type, content, yaml, csv]);
 
   const extensions = useMemo(() => {
     const cursorTracker = EditorView.updateListener.of((update) => {
@@ -163,6 +186,8 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     const base = [editorTheme, cursorTracker];
     if (type === 'json') return [...base, json(), linter(jsonParseLinter(), { delay: 300 })];
     if (type === 'yaml') return [...base, yamlLanguage(), yamlLinter(() => yamlRef.current)];
+    // CSV lines stay unwrapped, so each line is one row.
+    if (type === 'csv') return base;
     return [...base, EditorView.lineWrapping];
   }, [type]);
 
@@ -189,14 +214,15 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   }
 
   const valid = !!parsed && 'value' in parsed;
-  const tools = type === 'json' ? JSON_TOOLS : type === 'yaml' ? YAML_TOOLS : [];
+  const tools = TOOLS[type] ?? [];
   function runTool(tool: Tool) {
-    if (!parsed || !('value' in parsed) || !yaml) return;
-    const input = { text: content, value: parsed.value, yaml };
+    if (!parsed || !('value' in parsed) || (tool.needsYaml && !yaml)) return;
+    const input = { text: content, value: parsed.value, rows: csv && 'rows' in csv ? csv.rows : [], yaml };
     if (tool.rewrite) rewrite(tool.rewrite(input));
     else if (tool.copy) void copyToClipboard({ text: tool.copy(input) });
   }
 
+  const viewName = type === 'csv' ? 'Table view' : 'Tree view';
   const status = parsed === undefined ? '' : parsed === null ? 'Empty' : valid ? `Valid ${format}` : `Invalid ${format}`;
 
   return (
@@ -206,7 +232,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
           {structured && (
             <div className="format-group">
               {tools.map((tool) => (
-                <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid || !yaml} onClick={() => runTool(tool)}>
+                <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid || (tool.needsYaml && !yaml)} onClick={() => runTool(tool)}>
                   {tool.label}
                 </button>
               ))}
@@ -231,7 +257,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
               </button>
               <button
                 className={`tool-btn ${previewVisible ? 'open' : ''}`}
-                title={mobile ? 'Tree view' : previewVisible ? 'Hide tree view' : 'Show tree view'}
+                title={mobile ? viewName : previewVisible ? `Hide ${viewName.toLowerCase()}` : `Show ${viewName.toLowerCase()}`}
                 disabled={!mobile && previewVisible && !editorVisible}
                 onClick={() => (mobile ? setMobilePane('preview') : setShowPreview((v) => !v))}
               >
@@ -269,7 +295,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                 direction={-1} onResize={setPreviewWidth} />
             )}
             <div ref={previewRef} className="preview-pane json-pane" style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}>
-              {parsed !== undefined && <JsonTree parsed={parsed} format={format!} />}
+              {type === 'csv' ? <CsvTable data={csv} /> : parsed !== undefined && <JsonTree parsed={parsed} format={format!} />}
             </div>
           </>
         )}
