@@ -17,7 +17,8 @@ import { CsvTable } from './CsvTable';
 import { XmlTree } from './XmlTree';
 import { xml as xmlLanguage } from '@codemirror/lang-xml';
 import { formatXml, parseXml, xmlToJson } from '../xml';
-import { parseCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
+import { parseCsv, rowsToCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
+import { redo, undo } from '@codemirror/commands';
 import { ResizeHandle } from './ResizeHandle';
 
 interface CodeNoteEditorProps {
@@ -327,7 +328,12 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
             )}
             <div ref={previewRef} className="preview-pane json-pane" style={editorVisible ? { width: previewWidth } : { flex: 1, maxWidth: 'none' }}>
               {type === 'csv' ? (
-                <CsvTable data={csv} />
+                <CsvTable
+                  data={csv}
+                  onEdit={(rows) => rewrite(rowsToCsv(rows, csv && 'delimiter' in csv ? csv.delimiter : ','))}
+                  onUndo={() => editorRef.current?.view && undo(editorRef.current.view)}
+                  onRedo={() => editorRef.current?.view && redo(editorRef.current.view)}
+                />
               ) : type === 'xml' ? (
                 <XmlTree parsed={xml} />
               ) : (

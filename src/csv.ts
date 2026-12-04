@@ -85,6 +85,16 @@ export function parseCsv(text: string, delimiter = detectDelimiter(text)): CsvDa
   };
 }
 
+/**
+ * Writes rows back as CSV text. A field is quoted only when it has to be (it holds the separator,
+ * a quote or a line break), so text edited in the table changes as little as possible.
+ */
+export function rowsToCsv(rows: string[][], delimiter = ','): string {
+  const needsQuotes = (s: string) => s.includes(delimiter) || /["\r\n]/.test(s);
+  const field = (s: string) => (needsQuotes(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  return rows.length ? rows.map((r) => r.map(field).join(delimiter)).join('\n') + '\n' : '';
+}
+
 /** Each row after the header as an object keyed by the header's names (unnamed columns get "column N"). */
 export function rowsToObjects(rows: string[][]): Record<string, string>[] {
   const [header = [], ...body] = rows;
