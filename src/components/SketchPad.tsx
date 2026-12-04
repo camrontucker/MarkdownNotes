@@ -1,20 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PEN_SIZES, SKETCH_COLORS, strokePath, type Sketch, type SketchColor, type Stroke } from '../sketch';
+import { PEN_SIZES, serializeSketch, SKETCH_COLORS, strokePath, type Sketch, type SketchColor, type Stroke } from '../sketch';
 import { Icon } from './Icon';
 import { recognize, type Progress } from '../handwriting';
 
 type Tool = 'pen' | 'eraser';
 
 /**
- * A full-screen drawing pad for a sketch: draw with a finger, mouse or pen (pen pressure is kept).
- * Once a pen has touched the pad, fingers scroll instead of drawing, so a resting palm leaves no marks.
- * `onDone` gets the finished sketch, or null when everything was erased.
+ * A drawing pad for a sketch: draw with a finger, mouse or pen (pen pressure is kept). Once a pen has
+ * touched the pad, fingers scroll instead of drawing, so a resting palm leaves no marks.
+ *
+ * Over a Markdown note it fills the screen, and `onDone` gets the finished sketch (null when everything
+ * was erased). As a Sketch note's editor (`embedded`), it sits in the page and saves each change through
+ * `onChange`; `toolbarEnd` adds the note's own buttons to its toolbar.
  */
-export function SketchPad({ initial, onDone, onCancel }: {
+export function SketchPad({ initial, onDone, onCancel, embedded = false, onChange, toolbarEnd }: {
   initial?: Sketch;
   /** The finished sketch (null: none, e.g. all erased or replaced by text), and text converted from it to put after it. */
-  onDone: (sketch: Sketch | null, text?: string) => void;
-  onCancel: () => void;
+  onDone?: (sketch: Sketch | null, text?: string) => void;
+  onCancel?: () => void;
+  embedded?: boolean;
+  /** Embedded: the sketch's text after each change. */
+  onChange?: (source: string) => void;
+  toolbarEnd?: React.ReactNode;
 }) {
   const [convert, setConvert] = useState<
     { phase: 'working'; progress: Progress | null } | { phase: 'result'; text: string } | { phase: 'error'; message: string } | null
@@ -51,13 +58,27 @@ export function SketchPad({ initial, onDone, onCancel }: {
     return () => ro.disconnect();
   }, [size]);
 
+  // Embedded: save each change. Opening a note isn't a change, and an empty new note stays empty.
+  const lastSaved = useRef(initial ? serializeSketch(initial) : '');
+  useEffect(() => {
+    if (!embedded || !size || (!strokes.length && !lastSaved.current)) return;
+    const source = serializeSketch({ ...size, strokes });
+    if (source === lastSaved.current) return;
+    lastSaved.current = source;
+    onChange?.(source);
+  }, [embedded, size, strokes, onChange]);
+
   const changed = past.length > 0;
   function cancel() {
-    if (!changed || confirm('Discard the changes to this drawing?')) onCancel();
+    if (!changed || confirm('Discard the changes to this drawing?')) onCancel?.();
   }
   function done() {
-    if (!size) return onCancel();
-    onDone(strokes.length ? { ...size, strokes } : null);
+    if (!size) return onCancel?.();
+    onDone?.(strokes.length ? { ...size, strokes } : null);
+  }
+  /** More room below, about half a screen. */
+  function grow() {
+    if (size) setSize({ ...size, height: Math.round(size.height + (surfaceRef.current?.clientHeight ?? 400) / scale / 2) });
   }
 
   async function toText() {
@@ -99,7 +120,11 @@ export function SketchPad({ initial, onDone, onCancel }: {
         if (e.key === 'Escape') closeConvert();
         return;
       }
-      if (e.key === 'Escape') cancel();
+      if (embedded) {
+        // In the page, typing elsewhere (search, renaming) keeps its own undo.
+        const target = e.target as HTMLElement;
+        if (target.closest('input, textarea, [contenteditable="true"], .cm-editor')) return;
+      } else if (e.key === 'Escape') cancel();
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) {
@@ -191,17 +216,24 @@ export function SketchPad({ initial, onDone, onCancel }: {
     liveRef.current?.setAttribute('d', '');
     if (current.before) {
       if (current.before.length !== strokes.length) commit(strokes, current.before);
-    } else if (current.stroke) commit([...strokes, current.stroke]);
+    } else if (current.stroke) {
+      commit([...strokes, current.stroke]);
+      // Writing near the bottom makes room for more, like turning to a longer page.
+      const lowest = Math.max(...current.stroke.points.map((p) => p[1]));
+      if (size && lowest > size.height - 60) grow();
+    }
   }
 
   const touchAction = penSeen ? 'pan-x pan-y' : 'none';
 
   return (
-    <div className="sketch-pad" role="dialog" aria-label="Drawing pad">
+    <div className={`sketch-pad ${embedded ? 'embedded' : ''}`} role={embedded ? undefined : 'dialog'} aria-label="Drawing pad">
       <div className="sketch-bar">
-        <button className="sketch-btn" onClick={cancel}>
-          Cancel
-        </button>
+        {!embedded && (
+          <button className="sketch-btn" onClick={cancel}>
+            Cancel
+          </button>
+        )}
         <div className="sketch-tools">
           {(Object.keys(SKETCH_COLORS) as SketchColor[]).map((c) => (
             <button
@@ -233,22 +265,23 @@ export function SketchPad({ initial, onDone, onCancel }: {
           <button className="tool-btn" title="Clear" disabled={!strokes.length} onClick={() => commit([])}>
             <Icon name="trash" />
           </button>
-          <button
-            className="tool-btn"
-            title="More room below"
-            disabled={!size}
-            onClick={() => size && setSize({ ...size, height: Math.round(size.height + (surfaceRef.current?.clientHeight ?? 400) / scale / 2) })}
-          >
+          <button className="tool-btn" title="More room below" disabled={!size} onClick={grow}>
             <Icon name="expand" />
           </button>
-          <button className="sketch-btn sketch-to-text" title="Convert handwriting to text" disabled={!strokes.length || !!convert} onClick={() => void toText()}>
-            <Icon name="type" />
-            To text
-          </button>
+          {!embedded && (
+            <button className="sketch-btn sketch-to-text" title="Convert handwriting to text" disabled={!strokes.length || !!convert} onClick={() => void toText()}>
+              <Icon name="type" />
+              To text
+            </button>
+          )}
         </div>
-        <button className="sketch-btn primary" onClick={done}>
-          Done
-        </button>
+        {embedded ? (
+          <div className="toolbar-right">{toolbarEnd}</div>
+        ) : (
+          <button className="sketch-btn primary" onClick={done}>
+            Done
+          </button>
+        )}
       </div>
       <div className="sketch-surface" ref={surfaceRef}>
         {size && (
@@ -323,11 +356,11 @@ export function SketchPad({ initial, onDone, onCancel }: {
                   className="sketch-btn"
                   disabled={!convert.text.trim() || !size}
                   title="Keep the drawing and add the text after it"
-                  onClick={() => size && onDone({ ...size, strokes }, convert.text.trim())}
+                  onClick={() => size && onDone?.({ ...size, strokes }, convert.text.trim())}
                 >
                   Keep drawing too
                 </button>
-                <button className="sketch-btn primary" disabled={!convert.text.trim()} onClick={() => onDone(null, convert.text.trim())}>
+                <button className="sketch-btn primary" disabled={!convert.text.trim()} onClick={() => onDone?.(null, convert.text.trim())}>
                   Replace with text
                 </button>
               </div>

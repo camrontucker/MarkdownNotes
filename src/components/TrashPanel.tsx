@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { deleteHistory, listVersions, type Version } from '../history/versionStore';
 import { renderMarkdown } from '../markdownRender';
+import { parseSketch, sketchSvg } from '../sketch';
 import { noteTitle } from '../noteText';
 import type { BinnedFolder, Note, NoteType, Tombstones } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -184,7 +185,9 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
                   </button>
                 </div>
                 {selected.kind === 'note' ? (
-                  selected.last.noteType ? (
+                  selected.last.noteType === 'sketch' ? (
+                    <div className="history-preview history-sketch" dangerouslySetInnerHTML={{ __html: sketchSvg(parseSketch(selected.last.content)) }} />
+                  ) : selected.last.noteType ? (
                     <pre className="history-preview history-raw">{selected.last.content}</pre>
                   ) : (
                     <div className="history-preview markdown-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.last.content) }} />

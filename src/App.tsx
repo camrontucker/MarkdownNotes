@@ -11,6 +11,7 @@ import { isMobileScreen, MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { placeAt, wouldCreateCycle } from './folderTree';
 import { noteTitle, renamed, starterContent, titleOf, typeOf } from './noteText';
 import { NoteTypeButton } from './components/NoteTypeButton';
+import { SketchNoteEditor } from './components/SketchNoteEditor';
 import { useStoredList, useStoredNumber } from './storage';
 import { useSync } from './useSync';
 import { useNotesStore } from './useNotesStore';
@@ -304,7 +305,16 @@ function App() {
       )}
       {mobile && !collapsed && <div className="sidebar-backdrop" onClick={() => setCollapsed(true)} />}
       {!collapsed && !mobile && <ResizeHandle width={sidebarWidth} min={180} max={520} direction={1} onResize={setSidebarWidth} />}
-      {activeNote && typeOf(activeNote) !== 'markdown' ? (
+      {activeNote && typeOf(activeNote) === 'sketch' ? (
+        <SketchNoteEditor
+          key={activeNote.id}
+          content={activeNote.content}
+          onChange={(content) => editNote(activeNote.id, content)}
+          typeButton={<NoteTypeButton type="sketch" empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
+          settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
+          historyButton={<HistoryButton sketch noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />}
+        />
+      ) : activeNote && typeOf(activeNote) !== 'markdown' ? (
         <Suspense fallback={<div className="editor-area" />}>
           <CodeNoteEditor
             key={activeNote.id}
@@ -313,7 +323,7 @@ function App() {
             onChange={(content) => editNote(activeNote.id, content)}
             theme={settings.theme}
             reveal={reveal}
-            typeButton={<NoteTypeButton type={typeOf(activeNote)} onChange={(t) => changeType(activeNote, t)} />}
+            typeButton={<NoteTypeButton type={typeOf(activeNote)} empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
             settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
             historyButton={
               <HistoryButton plain noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />
@@ -327,7 +337,7 @@ function App() {
           theme={settings.theme}
           diagramStyle={settings.diagramStyle}
           reveal={reveal}
-          typeButton={<NoteTypeButton type="markdown" onChange={(t) => changeType(activeNote, t)} />}
+          typeButton={<NoteTypeButton type="markdown" empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
           settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
           historyButton={
             <HistoryButton noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />

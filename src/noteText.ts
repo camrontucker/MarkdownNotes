@@ -10,6 +10,8 @@ export const NOTE_TYPES = [
   { id: 'xml', label: 'XML', icon: 'code' },
   { id: 'csv', label: 'CSV', icon: 'table' },
   { id: 'text', label: 'Plain text', icon: 'file-text' },
+  // A whole-page drawing: its text is stroke data (see sketch.ts), so it doesn't turn into the text kinds.
+  { id: 'sketch', label: 'Sketch', icon: 'pencil' },
 ] as const satisfies readonly { id: NoteType; label: string; icon: string }[];
 
 /** The fields that decide a note's name and kind. */

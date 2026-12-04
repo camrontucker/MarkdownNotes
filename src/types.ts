@@ -1,5 +1,5 @@
 /** What kind of text a note holds; decides its editor and preview. Unset means Markdown (notes from before types). */
-export type NoteType = 'markdown' | 'json' | 'yaml' | 'xml' | 'csv' | 'text';
+export type NoteType = 'markdown' | 'json' | 'yaml' | 'xml' | 'csv' | 'text' | 'sketch';
 
 export interface Note {
   id: string;

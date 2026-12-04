@@ -4,8 +4,12 @@ import type { NoteType } from '../types';
 import { ContextMenu } from './ContextMenu';
 import { Icon } from './Icon';
 
-/** Toolbar button showing the note's kind; its menu changes it (the text is kept as it is). */
-export function NoteTypeButton({ type, onChange }: { type: NoteType; onChange: (type: NoteType) => void }) {
+/**
+ * Toolbar button showing the note's kind; its menu changes it (the text is kept as it is). A sketch's text
+ * is stroke data, so a note only switches to or from Sketch while it's empty.
+ */
+export function NoteTypeButton({ type, empty, onChange }: { type: NoteType; empty: boolean; onChange: (type: NoteType) => void }) {
+  const choices = NOTE_TYPES.filter((t) => empty || t.id === type || (type !== 'sketch' && t.id !== 'sketch'));
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const info = typeInfo(type);
   return (
@@ -29,7 +33,7 @@ export function NoteTypeButton({ type, onChange }: { type: NoteType; onChange: (
           x={menu.x}
           y={menu.y}
           onClose={() => setMenu(null)}
-          actions={NOTE_TYPES.map((t) => ({
+          actions={choices.map((t) => ({
             label: t.label,
             icon: <Icon name={t.icon} />,
             active: t.id === type,

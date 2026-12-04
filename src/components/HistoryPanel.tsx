@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { diffStats, lineDiff } from '../history/lineDiff';
 import { addVersion, listVersions, type Version } from '../history/versionStore';
 import { renderMarkdown } from '../markdownRender';
+import { parseSketch, sketchSvg } from '../sketch';
 import { titleOf } from '../noteText';
 import { Icon } from './Icon';
 
@@ -11,6 +12,8 @@ interface HistoryProps {
   onRestore: (content: string) => void;
   /** JSON and plain-text notes: previews show the text as it is rather than rendered Markdown. */
   plain?: boolean;
+  /** Sketch notes: versions are shown as drawings, with no line-by-line change log. */
+  sketch?: boolean;
 }
 
 /** Toolbar button that opens the note's version history. */
@@ -38,10 +41,10 @@ function when(at: number) {
   return `${date.toLocaleDateString([], { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })}, ${time}`;
 }
 
-function HistoryPanel({ noteId, content, onRestore, plain = false, onClose }: HistoryProps & { onClose: () => void }) {
+function HistoryPanel({ noteId, content, onRestore, plain = false, sketch = false, onClose }: HistoryProps & { onClose: () => void }) {
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [selected, setSelected] = useState<Version | null>(null);
-  const [view, setView] = useState<'changes' | 'preview'>('changes');
+  const [view, setView] = useState<'changes' | 'preview'>(sketch ? 'preview' : 'changes');
 
   useEffect(() => {
     let live = true;
@@ -116,14 +119,16 @@ function HistoryPanel({ noteId, content, onRestore, plain = false, onClose }: Hi
             {selected && (
               <div className="history-detail">
                 <div className="history-detail-bar">
-                  <div className="segmented small">
-                    <button className={view === 'changes' ? 'selected' : ''} onClick={() => setView('changes')}>
-                      Change log
-                    </button>
-                    <button className={view === 'preview' ? 'selected' : ''} onClick={() => setView('preview')}>
-                      Preview
-                    </button>
-                  </div>
+                  {!sketch && (
+                    <div className="segmented small">
+                      <button className={view === 'changes' ? 'selected' : ''} onClick={() => setView('changes')}>
+                        Change log
+                      </button>
+                      <button className={view === 'preview' ? 'selected' : ''} onClick={() => setView('preview')}>
+                        Preview
+                      </button>
+                    </div>
+                  )}
                   <button className="history-restore" onClick={() => void restore(selected)}>
                     <Icon name="undo" />
                     Restore this version
@@ -139,7 +144,9 @@ function HistoryPanel({ noteId, content, onRestore, plain = false, onClose }: Hi
                     ))}
                   </pre>
                 ) : (
-                  plain ? (
+                  sketch ? (
+                    <div className="history-preview history-sketch" dangerouslySetInnerHTML={{ __html: sketchSvg(parseSketch(selected.content)) }} />
+                  ) : plain ? (
                     <pre className="history-preview history-raw">{selected.content}</pre>
                   ) : (
                     <div className="history-preview markdown-preview" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.content) }} />

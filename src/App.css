@@ -1743,3 +1743,15 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .sketch-convert-text:focus { outline: none; border-color: var(--accent); }
 .sketch-convert-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .sketch-convert-actions .sketch-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Sketch notes: the drawing pad fills the editor area instead of the screen. */
+.sketch-note { display: flex; flex-direction: column; min-height: 0; }
+.sketch-pad.embedded { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; padding: 0; }
+.sketch-pad.embedded .sketch-tools { justify-content: flex-start; }
+.sketch-pad.embedded .toolbar-right { display: flex; align-items: center; gap: 2px; }
+.history-sketch svg { display: block; max-width: 100%; height: auto; color: var(--text); }
+@media (max-width: 700px) {
+  .sketch-color, .sketch-size { width: 28px; height: 28px; }
+  .sketch-color span { width: 16px; height: 16px; }
+  .sketch-sep { margin: 0 3px; }
+}
