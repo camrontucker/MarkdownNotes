@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PEN_SIZES, serializeSketch, SKETCH_COLORS, strokePath, type Sketch, type SketchColor, type Stroke } from '../sketch';
+import { PEN_SIZES, serializeSketch, SKETCH_COLORS, strokePath, trimSketch, type Sketch, type SketchColor, type Stroke } from '../sketch';
 import { Icon } from './Icon';
 import { recognize, type Progress } from '../handwriting';
 
@@ -41,8 +41,8 @@ export function SketchPad({ initial, onDone, onCancel, embedded = false, onChang
   // The stroke being drawn, or the strokes from before an erase began.
   const drawing = useRef<{ pointer: number; stroke?: Stroke; before?: Stroke[] } | null>(null);
 
-  // A new sketch takes the pad's size; an existing one is scaled to fit its width. Over a Markdown note,
-  // a sketch saved trimmed to its drawing gets the page back around it, so there's room to carry on.
+  // A new sketch takes the pad's size; an existing one is scaled to fit its width. Sketches are saved
+  // trimmed to their drawing, so one narrower than the pad gets the page back around it, with room to carry on.
   useLayoutEffect(() => {
     const surface = surfaceRef.current;
     if (!surface) return;
@@ -51,20 +51,21 @@ export function SketchPad({ initial, onDone, onCancel, embedded = false, onChang
       const width = Math.round(Math.min(available, 1000));
       const height = Math.round(Math.max(240, Math.min(surface.clientHeight - 16, width * 1.5)));
       if (!size) setSize({ width, height });
-      else if (!embedded && size.width < width) setSize({ width, height: Math.max(size.height, height) });
+      else if (size.width < width) setSize({ width, height: Math.max(size.height, height) });
       else setScale(available / size.width);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(surface);
     return () => ro.disconnect();
-  }, [size, embedded]);
+  }, [size]);
 
-  // Embedded: save each change. Opening a note isn't a change, and an empty new note stays empty.
-  const lastSaved = useRef(initial ? serializeSketch(initial) : '');
+  // Embedded: save each change, trimmed to the drawing (the pad keeps its page; only the saved copy is cut
+  // down). Opening a note isn't a change, and an empty new note stays empty.
+  const lastSaved = useRef(initial ? serializeSketch(trimSketch(initial)) : '');
   useEffect(() => {
     if (!embedded || !size || (!strokes.length && !lastSaved.current)) return;
-    const source = serializeSketch({ ...size, strokes });
+    const source = serializeSketch(trimSketch({ ...size, strokes }));
     if (source === lastSaved.current) return;
     lastSaved.current = source;
     onChange?.(source);
