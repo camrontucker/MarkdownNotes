@@ -7,7 +7,7 @@ import { extendedHighlighting } from '../editorHighlighting';
 import { listTypeOf, marksInPreview, marksInSource, type Mark } from '../activeMarks';
 import { blockTypeOf, bold, italic, type Command } from '../markdownCommands';
 import * as md from '../markdownCommands';
-import { parseSketch, serializeSketch, type Sketch } from '../sketch';
+import { parseSketch, serializeSketch, trimSketch, type Sketch } from '../sketch';
 import { SketchPad } from './SketchPad';
 import { renderMarkdown } from '../markdownRender';
 import { htmlToMarkdown } from '../markdownSerialize';
@@ -284,7 +284,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     setSketching(null);
     const view = editorRef.current?.view;
     if (!view || !target) return;
-    const fence = sketch ? `\`\`\`sketch\n${serializeSketch(sketch)}\n\`\`\`` : '';
+    // Only the drawing is kept, not the empty page around it.
+    const fence = sketch ? `\`\`\`sketch\n${serializeSketch(trimSketch(sketch))}\n\`\`\`` : '';
     const markdown = [fence, text ?? ''].filter(Boolean).join('\n\n');
     if (target.index === undefined) {
       if (!markdown) return;

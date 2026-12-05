@@ -1685,7 +1685,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 @media (hover: none) { .csv-th-btn { opacity: 1; } }
 
 /* Sketches: freehand drawings in Markdown notes. */
-.md-sketch { margin: 12px 0; cursor: pointer; border-radius: 6px; max-width: 100%; }
+.md-sketch { margin: 12px 0; cursor: pointer; border-radius: 6px; width: fit-content; max-width: 100%; }
 .md-sketch svg { display: block; max-width: 100%; height: auto; color: var(--text); }
 .md-sketch:hover { box-shadow: 0 0 0 1px var(--border); }
 .sketch-pad {

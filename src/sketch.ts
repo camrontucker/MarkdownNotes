@@ -58,6 +58,29 @@ export function parseSketch(source: string): Sketch {
   return sketch;
 }
 
+/** The sketch cut down to its drawing, with a small margin: the empty page around it is left out. */
+export function trimSketch(sketch: Sketch, margin = 12): Sketch {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const s of sketch.strokes) {
+    // The ink spreads about the pen's width either side of the line drawn.
+    const r = s.size * 1.6;
+    for (const [x, y] of s.points) {
+      minX = Math.min(minX, x - r);
+      minY = Math.min(minY, y - r);
+      maxX = Math.max(maxX, x + r);
+      maxY = Math.max(maxY, y + r);
+    }
+  }
+  if (minX > maxX) return sketch;
+  const dx = margin - minX;
+  const dy = margin - minY;
+  return {
+    width: Math.ceil(maxX - minX + margin * 2),
+    height: Math.ceil(maxY - minY + margin * 2),
+    strokes: sketch.strokes.map((s) => ({ ...s, points: s.points.map(([x, y, p]) => [x + dx, y + dy, p]) })),
+  };
+}
+
 export function serializeSketch(sketch: Sketch): string {
   const lines = sketch.strokes.map(
     (s) =>
