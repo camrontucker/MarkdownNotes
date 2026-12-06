@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { Mark } from '../activeMarks';
-import { useStoredString } from '../storage';
+import { MobileToolbar } from './MobileToolbar';
 import * as md from '../markdownCommands';
 import { COLORS, PANEL_KINDS } from '../markdownRender';
 import { ContextMenu, type MenuAction } from './ContextMenu';
@@ -135,9 +135,6 @@ interface ToolbarProps {
 
 export function Toolbar({ mobile = false, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
-  // Phones: whether the tools show (remembered), and whether all of them do.
-  const [toolsShown, setToolsShown] = useStoredString('mdnotes.mobileTools', 'hidden');
-  const [expanded, setExpanded] = useState(false);
   const close = useCallback(() => {
     onPreview?.(null);
     setOpen(null);
@@ -192,59 +189,27 @@ export function Toolbar({ mobile = false, noteButtons, blockLabel, activeMarks, 
     );
   }
 
-  const showing = toolsShown === 'shown';
   const common = COMMON_TOOLS.map((title) => groups.flat().find((tool) => tool.title === title)!).filter(Boolean);
   const rest = groups.map((group) => group.filter((tool) => !COMMON_TOOLS.includes(tool.title))).filter((group) => group.length);
 
   return (
     <div className={`editor-toolbar ${mobile ? 'mobile' : ''}`}>
       {mobile ? (
-        <>
-          <div className="mobile-bar">
-            <button
-              className={`tool-btn ${showing ? 'open' : ''}`}
-              title={showing ? 'Hide toolbar' : 'Show toolbar'}
-              aria-pressed={showing}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                close();
-                setToolsShown(showing ? 'hidden' : 'shown');
-              }}
-            >
-              <Icon name="sliders" />
-            </button>
-            <div className="toolbar-right">{children}</div>
-          </div>
-          {showing && (
-            <div className="mobile-tools">
-              <div className="mobile-tools-row">
-                {common.map(renderTool)}
-                <button
-                  className={`tool-btn tools-expander ${expanded ? 'open' : ''}`}
-                  title={expanded ? 'Fewer tools' : 'More tools'}
-                  aria-expanded={expanded}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    close();
-                    setExpanded(!expanded);
-                  }}
-                >
-                  <Icon name="chevron-down" />
-                </button>
-              </div>
-              {expanded && (
-                <div className="mobile-tools-more">
-                  {rest.map((group, i) => (
-                    <div className="format-group" key={i}>
-                      {group.map(renderTool)}
-                    </div>
-                  ))}
-                  {noteButtons && <div className="format-group">{noteButtons}</div>}
+        <MobileToolbar
+          views={children}
+          onToggle={close}
+          common={common.map(renderTool)}
+          more={
+            <>
+              {rest.map((group, i) => (
+                <div className="format-group" key={i}>
+                  {group.map(renderTool)}
                 </div>
-              )}
-            </div>
-          )}
-        </>
+              ))}
+              {noteButtons && <div className="format-group">{noteButtons}</div>}
+            </>
+          }
+        />
       ) : (
         <>
           <div className="format-toolbar">

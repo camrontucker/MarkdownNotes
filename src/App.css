@@ -1465,6 +1465,9 @@ body.resizing {
 .mobile-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px; }
 .mobile-tools { border-top: 1px solid var(--border-soft); padding: 2px 6px; }
 .mobile-tools-row { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+/* Text buttons (a code note's tools) sit together on the left, with the expand button at the right. */
+.mobile-tools-row:has(.text-tool) { justify-content: flex-start; gap: 4px; }
+.mobile-tools-row:has(.text-tool) .tools-expander { margin-left: auto; }
 .mobile-tools-more {
   display: flex;
   flex-wrap: wrap;

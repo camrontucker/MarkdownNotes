@@ -21,6 +21,7 @@ import { applyJsonOp, applyYamlOp, writeJsonLike, type TreeOp } from '../treeEdi
 import { parseCsv, rowsToCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
 import { redo, undo } from '@codemirror/commands';
 import { ResizeHandle } from './ResizeHandle';
+import { MobileToolbar } from './MobileToolbar';
 
 interface CodeNoteEditorProps {
   type: NoteType;
@@ -281,49 +282,90 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   const viewName = type === 'csv' ? 'Table view' : 'Tree view';
   const status = parsed === undefined ? '' : parsed === null ? 'Empty' : valid ? `Valid ${format}` : `Invalid ${format}`;
 
+  const toolButton = (tool: Tool) => (
+    <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid || (tool.needsYaml && !yaml)} onClick={() => runTool(tool)}>
+      {tool.label}
+    </button>
+  );
+  const statusBadge = structured && (
+    <span className={`json-status ${!parsed ? '' : valid ? 'ok' : 'bad'}`} title={parsed && 'error' in parsed ? parsed.error : undefined}>
+      {status}
+    </span>
+  );
+  const viewButtons = structured && (
+    <>
+      <button
+        className={`tool-btn ${editorVisible ? 'open' : ''}`}
+        title={mobile ? `${format} editor` : editorVisible ? `Hide ${format} editor` : `Show ${format} editor`}
+        disabled={!mobile && editorVisible && !previewVisible}
+        onClick={() => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v))}
+      >
+        <Icon name="code" />
+      </button>
+      <button
+        className={`tool-btn ${previewVisible ? 'open' : ''}`}
+        title={mobile ? viewName : previewVisible ? `Hide ${viewName.toLowerCase()}` : `Show ${viewName.toLowerCase()}`}
+        disabled={!mobile && previewVisible && !editorVisible}
+        onClick={() => (mobile ? setMobilePane('preview') : setShowPreview((v) => !v))}
+      >
+        <Icon name="eye" />
+      </button>
+    </>
+  );
+  // Phones: the first two tools and the status in the tools row; the other tools and the note's own
+  // buttons (type, history) in the expanded panel. Plain text has only the note's buttons, in the row.
+  const mobileToolbar = structured ? (
+    <MobileToolbar
+      views={viewButtons}
+      common={
+        <>
+          {tools.slice(0, 2).map(toolButton)}
+          {statusBadge}
+        </>
+      }
+      more={
+        <>
+          {tools.length > 2 && <div className="format-group">{tools.slice(2).map(toolButton)}</div>}
+          <div className="format-group">
+            {typeButton}
+            {historyButton}
+          </div>
+        </>
+      }
+    />
+  ) : (
+    <MobileToolbar
+      common={
+        <div className="format-group">
+          {typeButton}
+          {historyButton}
+        </div>
+      }
+    />
+  );
+
   return (
     <div className="editor-area">
+      {mobile ? (
+        <div className="editor-toolbar mobile">{mobileToolbar}</div>
+      ) : (
       <div className="editor-toolbar">
         <div className="format-toolbar">
           {structured && (
             <div className="format-group">
-              {tools.map((tool) => (
-                <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid || (tool.needsYaml && !yaml)} onClick={() => runTool(tool)}>
-                  {tool.label}
-                </button>
-              ))}
-              <span className={`json-status ${!parsed ? '' : valid ? 'ok' : 'bad'}`} title={parsed && 'error' in parsed ? parsed.error : undefined}>
-                {status}
-              </span>
+              {tools.map(toolButton)}
+              {statusBadge}
             </div>
           )}
         </div>
         <div className="toolbar-right">
           {typeButton}
           {historyButton}
-          {structured && (
-            <>
-              <button
-                className={`tool-btn ${editorVisible ? 'open' : ''}`}
-                title={mobile ? `${format} editor` : editorVisible ? `Hide ${format} editor` : `Show ${format} editor`}
-                disabled={!mobile && editorVisible && !previewVisible}
-                onClick={() => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v))}
-              >
-                <Icon name="code" />
-              </button>
-              <button
-                className={`tool-btn ${previewVisible ? 'open' : ''}`}
-                title={mobile ? viewName : previewVisible ? `Hide ${viewName.toLowerCase()}` : `Show ${viewName.toLowerCase()}`}
-                disabled={!mobile && previewVisible && !editorVisible}
-                onClick={() => (mobile ? setMobilePane('preview') : setShowPreview((v) => !v))}
-              >
-                <Icon name="eye" />
-              </button>
-            </>
-          )}
+          {viewButtons}
           {settingsButton}
         </div>
       </div>
+      )}
       <div className="editor-panes">
         <div className="editor-pane" hidden={!editorVisible}>
           <CopyButton className="pane-copy" title={`Copy ${format ?? 'text'}`} data={() => ({ text: editorRef.current?.view?.state.doc.toString() ?? content })} />
