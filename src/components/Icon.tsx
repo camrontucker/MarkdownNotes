@@ -58,7 +58,9 @@ const PATHS = {
   'file-text': 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8',
   markdown: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M6 15V9l3 3 3-3v6 M17 9v6 M15 13l2 2 2-2',
   'chevron-right': 'M9 18l6-6-6-6',
-  menu: 'M4 6h16 M4 12h16 M4 18h16',
+  /** Edit: a pencil on a page (the plain pencil is the Draw tool). */
+  edit: 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z',
+  menu:'M4 6h16 M4 12h16 M4 18h16',
   sliders:'M21 4h-7 M10 4H3 M21 12h-9 M8 12H3 M21 20h-5 M12 20H3 M14 2v4 M8 10v4 M16 18v4',
   'list-tree': 'M21 12h-8 M21 6H8 M21 18h-8 M3 6v4c0 1.1.9 2 2 2h3 M3 10v6c0 1.1.9 2 2 2h3',
 };

@@ -302,7 +302,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
         disabled={!mobile && editorVisible && !previewVisible}
         onClick={() => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v))}
       >
-        <Icon name="code" />
+        <Icon name="edit" />
       </button>
       <button
         className={`tool-btn ${previewVisible ? 'open' : ''}`}

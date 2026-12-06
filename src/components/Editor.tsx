@@ -356,7 +356,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
           disabled={!mobile && editorVisible && !previewVisible}
           onClick={toggleEditor}
         >
-          <Icon name="code" />
+          <Icon name="edit" />
         </button>
         <button
           className={`tool-btn ${previewVisible ? 'open' : ''}`}
