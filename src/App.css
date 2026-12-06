@@ -1455,25 +1455,28 @@ body.resizing {
   .sidebar-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, 0.35); }
   .sidebar.collapsed { width: 44px; }
 
-  /* One toolbar row: the formatting tools scroll sideways, the view buttons stay put. */
-  .editor-toolbar { flex-wrap: nowrap; gap: 6px; padding: 4px 6px; }
-  .format-toolbar {
-    flex: 1;
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 2px;
-  }
-  .format-toolbar::-webkit-scrollbar { display: none; }
-  .format-group { flex-shrink: 0; padding-right: 2px; }
   .tool-label { display: none; }
-  .tool-scroll { flex-shrink: 0; min-width: 22px !important; padding: 0; color: var(--text-muted); }
   .toolbar-right { flex-shrink: 0; gap: 2px; }
   .tool-btn { min-width: 32px; height: 34px; }
 }
-.tool-scroll.left .icon { transform: rotate(90deg); }
-.tool-scroll.right .icon { transform: rotate(-90deg); }
+/* Phones: a top bar with the toolbar switch and the view buttons; under it, when switched on, a row of
+   the common tools spread across the width, and below that, when expanded, every other tool, wrapped. */
+.editor-toolbar.mobile { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.mobile-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px; }
+.mobile-tools { border-top: 1px solid var(--border-soft); padding: 2px 6px; }
+.mobile-tools-row { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+.mobile-tools-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 4px 0 2px;
+  border-top: 1px solid var(--border-soft);
+  margin-top: 2px;
+}
+.mobile-tools-more .format-group { padding-right: 6px; }
+.tools-expander .icon { transition: transform 0.15s; }
+.tools-expander.open .icon { transform: rotate(180deg); }
 .settings-device-note { font-size: 12px; margin-top: -2px; }
 @media (max-width: 700px) {
   /* Tighter phone spacing: less padding around the note, smaller heading gaps and editor text. */

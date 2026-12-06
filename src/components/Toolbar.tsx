@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { Mark } from '../activeMarks';
+import { useStoredString } from '../storage';
 import * as md from '../markdownCommands';
 import { COLORS, PANEL_KINDS } from '../markdownRender';
 import { ContextMenu, type MenuAction } from './ContextMenu';
@@ -111,7 +112,16 @@ const TOOL_GROUPS: Tool[][] = [
   ],
 ];
 
+/** On phones, the tools in the toolbar's one row; the rest are in its expanded panel. */
+const COMMON_TOOLS = ['Text style', 'Bold (Ctrl+B)', 'Italic (Ctrl+I)', 'Bullet list', 'Task', 'Draw', 'Undo'];
+
 interface ToolbarProps {
+  /**
+   * A phone: the top bar has only the view buttons (children) and a button that shows or hides the tools.
+   * The tools are a row of the common ones, with the rest (and `noteButtons`) in a panel that expands.
+   */
+  mobile?: boolean;
+  noteButtons?: ReactNode;
   blockLabel: string;
   /** Inline formats at the caret, shown as pressed buttons. */
   activeMarks?: Set<Mark>;
@@ -123,27 +133,11 @@ interface ToolbarProps {
   children?: ReactNode;
 }
 
-export function Toolbar({ blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
+export function Toolbar({ mobile = false, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ left: false, right: false });
-
-  // On narrow screens the tools scroll sideways; arrows show when some are out of view.
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const update = () =>
-      setMore({ left: el.scrollLeft > 8, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8 });
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => {
-      el.removeEventListener('scroll', update);
-      ro.disconnect();
-    };
-  }, []);
-  const scrollTools = (dir: number) => scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.7, behavior: 'smooth' });
+  // Phones: whether the tools show (remembered), and whether all of them do.
+  const [toolsShown, setToolsShown] = useStoredString('mdnotes.mobileTools', 'hidden');
+  const [expanded, setExpanded] = useState(false);
   const close = useCallback(() => {
     onPreview?.(null);
     setOpen(null);
@@ -198,26 +192,74 @@ export function Toolbar({ blockLabel, activeMarks, listType, onRun, onPreview, c
     );
   }
 
+  const showing = toolsShown === 'shown';
+  const common = COMMON_TOOLS.map((title) => groups.flat().find((tool) => tool.title === title)!).filter(Boolean);
+  const rest = groups.map((group) => group.filter((tool) => !COMMON_TOOLS.includes(tool.title))).filter((group) => group.length);
+
   return (
-    <div className="editor-toolbar">
-      {more.left && (
-        <button className="tool-btn tool-scroll left" title="More tools" aria-label="Scroll tools left" onClick={() => scrollTools(-1)}>
-          <Icon name="chevron-down" />
-        </button>
-      )}
-      <div className="format-toolbar" ref={scroller}>
-        {groups.map((group, i) => (
-          <div className="format-group" key={i}>
-            {group.map(renderTool)}
+    <div className={`editor-toolbar ${mobile ? 'mobile' : ''}`}>
+      {mobile ? (
+        <>
+          <div className="mobile-bar">
+            <button
+              className={`tool-btn ${showing ? 'open' : ''}`}
+              title={showing ? 'Hide toolbar' : 'Show toolbar'}
+              aria-pressed={showing}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                close();
+                setToolsShown(showing ? 'hidden' : 'shown');
+              }}
+            >
+              <Icon name="sliders" />
+            </button>
+            <div className="toolbar-right">{children}</div>
           </div>
-        ))}
-      </div>
-      {more.right && (
-        <button className="tool-btn tool-scroll right" title="More tools" aria-label="Scroll tools right" onClick={() => scrollTools(1)}>
-          <Icon name="chevron-down" />
-        </button>
+          {showing && (
+            <div className="mobile-tools">
+              <div className="mobile-tools-row">
+                {common.map(renderTool)}
+                <button
+                  className={`tool-btn tools-expander ${expanded ? 'open' : ''}`}
+                  title={expanded ? 'Fewer tools' : 'More tools'}
+                  aria-expanded={expanded}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    close();
+                    setExpanded(!expanded);
+                  }}
+                >
+                  <Icon name="chevron-down" />
+                </button>
+              </div>
+              {expanded && (
+                <div className="mobile-tools-more">
+                  {rest.map((group, i) => (
+                    <div className="format-group" key={i}>
+                      {group.map(renderTool)}
+                    </div>
+                  ))}
+                  {noteButtons && <div className="format-group">{noteButtons}</div>}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="format-toolbar">
+            {groups.map((group, i) => (
+              <div className="format-group" key={i}>
+                {group.map(renderTool)}
+              </div>
+            ))}
+          </div>
+          <div className="toolbar-right">
+            {noteButtons}
+            {children}
+          </div>
+        </>
       )}
-      <div className="toolbar-right">{children}</div>
       {open && openTool && 'items' in openTool && (
         <ContextMenu
           x={open.x}

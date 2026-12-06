@@ -332,9 +332,20 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
 
   return (
     <div className="editor-area">
-      <Toolbar blockLabel={blockTypeOf(cursor.text)} activeMarks={marks} listType={listTypeOf(cursor.text)} onRun={run} onPreview={previewCommand}>
-        {typeButton}
-        {historyButton}
+      <Toolbar
+        mobile={mobile}
+        noteButtons={
+          <>
+            {typeButton}
+            {historyButton}
+          </>
+        }
+        blockLabel={blockTypeOf(cursor.text)}
+        activeMarks={marks}
+        listType={listTypeOf(cursor.text)}
+        onRun={run}
+        onPreview={previewCommand}
+      >
         {/* At least one pane stays visible: the button for the only visible pane is disabled. */}
         <button
           className={`tool-btn ${editorVisible ? 'open' : ''}`}
@@ -352,7 +363,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
         >
           <Icon name="eye" />
         </button>
-        {settingsButton}
+        {/* Phones have settings in the side rail. */}
+        {!mobile && settingsButton}
       </Toolbar>
       <div className="editor-panes">
         <div className="editor-pane" hidden={!editorVisible}>
