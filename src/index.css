@@ -26,6 +26,7 @@ body,
   --accent-border: #c7d2fe;
   --danger: #dd3333;
   --code-bg: #f0f0f0;
+  --link: #1d5fd6;
 
   --grey: #505258;
   --grey-bg: #ebecf0;
@@ -57,6 +58,7 @@ body,
   --accent-border: #3a4a8f;
   --danger: #ff6b6b;
   --code-bg: #24252c;
+  --link: #8cb4ff;
 
   --grey: #b6bbc5;
   --grey-bg: #2e3036;
@@ -76,4 +78,16 @@ body {
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Links read clearly in both themes (the browser's own blues are too dark on a dark page). */
+a {
+  color: var(--link);
+  text-underline-offset: 2px;
+}
+a:visited {
+  color: var(--link);
+}
+.markdown-preview a[href] {
+  cursor: pointer;
 }

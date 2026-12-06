@@ -410,8 +410,25 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   void renderMermaid(previewRef.current, theme, diagramStyle);
                 }}
                 onClick={(e) => {
-                  const sketch = (e.target as HTMLElement).closest<HTMLElement>('.md-sketch');
-                  if (sketch) openSketch(sketch);
+                  const target = e.target as HTMLElement;
+                  const sketch = target.closest<HTMLElement>('.md-sketch');
+                  if (sketch) return openSketch(sketch);
+                  // A link opens, as on any page, rather than putting the caret in it; selecting part of a
+                  // link's text (dragging) still edits it, as do the arrow keys.
+                  const link = target.closest<HTMLAnchorElement>('a[href]');
+                  if (!link || !window.getSelection()?.isCollapsed) return;
+                  e.preventDefault();
+                  const href = link.getAttribute('href') ?? '';
+                  if (href.startsWith('#')) {
+                    // A link within the note: to an id, or to a heading by its text, as GitHub writes them (#my-heading).
+                    const id = decodeURIComponent(href.slice(1));
+                    const slug = (text: string) => text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+                    const to =
+                      e.currentTarget.querySelector(`[id="${CSS.escape(id)}"]`) ??
+                      [...e.currentTarget.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((h) => slug(h.textContent ?? '') === slug(id));
+                    to?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    link.blur();
+                  } else window.open(link.href, '_blank', 'noopener,noreferrer');
                 }}
                 onInput={(e) => {
                   autoFormatOnInput(e.currentTarget, e.nativeEvent as InputEvent);
