@@ -517,9 +517,9 @@ export function Sidebar({
           onClose={() => setNotesMenu(null)}
           actions={[
             ...otherKinds(null),
-            { label: 'Export all notes', icon: <Icon name="download" />, run: onExport },
+            { label: 'Export all notes', icon: <Icon name="download" />, run: onExport, divider: true },
             { label: 'Import notes…', icon: <Icon name="upload" />, run: () => importInput.current?.click() },
-            { label: 'Recycle bin', icon: <Icon name="trash" />, run: onOpenTrash },
+            { label: 'Trash', icon: <Icon name="trash" />, run: onOpenTrash, divider: true },
           ]}
         />
       )}

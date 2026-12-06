@@ -42,7 +42,7 @@ function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
   const [trashOpen, setTrashOpen] = useState(false);
-  /** Deleted folders, so they can be restored from the recycle bin (deleted notes live in version history). */
+  /** Deleted folders, so they can be restored from the Trash (deleted notes live in version history). */
   const [binFolders, setBinFolders] = useStoredList<BinnedFolder>('mdnotes.binFolders.v1', {});
   /** Text to select in the editor after opening a search result; 
  makes each request new. */
@@ -92,7 +92,7 @@ function App() {
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
       const note = notes.find((n) => n.id === item.id);
-      return { message: `Delete "${note ? noteTitle(note) : ''}"?`, detail: 'It moves to the Recycle bin (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
+      return { message: `Delete "${note ? noteTitle(note) : ''}"?`, detail: 'It moves to the Trash (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
     }
     const name = folders.find((f) => f.id === item.id)?.name ?? '';
     const { folderIds, noteIds } = contentsOf(item.id);
@@ -100,10 +100,10 @@ function App() {
     return {
       message: `Delete folder "${name}"?`,
       detail: !hasContents
-        ? 'The folder is empty. It goes to the Recycle bin.'
+        ? 'The folder is empty. It goes to the Trash.'
         : deleteContents
-          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. You can restore it all from the Recycle bin.`
-          : 'Its notes and folders will move up a level; they are not deleted. The folder goes to the Recycle bin.',
+          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. You can restore it all from the Trash.`
+          : 'Its notes and folders will move up a level; they are not deleted. The folder goes to the Trash.',
       confirmLabel: 'Delete folder',
       hasContents,
     };

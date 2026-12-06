@@ -12,6 +12,8 @@ export interface MenuAction {
   preview?: () => void;
   /** Marks the item as the current choice, e.g. the color at the caret. */
   active?: boolean;
+  /** A line above the item, setting it apart from the ones before. */
+  divider?: boolean;
 }
 
 interface ContextMenuProps {
@@ -55,7 +57,7 @@ function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
   return actions.map((action) => (
     <div
       key={action.label}
-      className="menu-entry"
+      className={`menu-entry ${action.divider ? 'divided' : ''}`}
       onMouseEnter={() => {
         setOpenSubmenu(action.submenu ? action.label : null);
         action.preview?.();

@@ -138,9 +138,9 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
   return (
     <>
       <div className="settings-backdrop" onMouseDown={onClose} />
-      <aside className="settings-panel history-panel" aria-label="Recycle bin">
+      <aside className="settings-panel history-panel" aria-label="Trash">
         <header className="settings-header">
-          <h2>Recycle bin</h2>
+          <h2>Trash</h2>
           {!!items?.length && (
             <button className="trash-forget trash-empty" onClick={() => setConfirmEmpty(true)}>
               <Icon name="trash" />
@@ -156,7 +156,7 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
           where they were (or at the top level if that place is gone).
         </p>
         {items === null ? null : items.length === 0 ? (
-          <p className="history-empty">The recycle bin is empty.</p>
+          <p className="history-empty">The Trash is empty.</p>
         ) : (
           <div className="history-body">
             <ul className="history-list">
@@ -215,7 +215,7 @@ export function TrashPanel({ deleted, notes, binFolders, onRestore, onRestoreFol
       )}
       {confirmEmpty && items && (
         <ConfirmDialog
-          message={`Empty the recycle bin?`}
+          message={`Empty the Trash?`}
           detail={`All ${items.length} item${items.length === 1 ? '' : 's'} and their version history are removed from this browser. This can't be undone.`}
           confirmLabel="Empty bin"
           onConfirm={() => void emptyBin()}

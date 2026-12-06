@@ -961,6 +961,12 @@ body.resizing {
   display: flex;
   flex-direction: column;
 }
+/* A line above an entry that starts a new group. */
+.menu-entry.divided {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
 
 .context-menu .submenu {
   position: absolute;
