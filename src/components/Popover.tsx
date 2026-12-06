@@ -1,4 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+
+/** Space kept between a popover and the edge of the screen. */
+const EDGE = 8;
 
 interface PopoverProps {
   x: number;
@@ -24,6 +27,18 @@ export function Popover({ x, y, className = '', onClose, children }: PopoverProp
       window.removeEventListener('scroll', onClose, true);
     };
   }, [onClose]);
+
+  // Kept on screen: one that would run off the right or bottom edge (a menu opened near the edge of a
+  // phone) moves back in, before it's painted.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    const left = Math.max(EDGE, Math.min(x, window.innerWidth - EDGE - width));
+    const top = Math.max(EDGE, Math.min(y, window.innerHeight - EDGE - height));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }, [x, y]);
 
   return (
     <div ref={ref} className={`popover ${className}`} style={{ left: x, top: y }} onMouseDown={(e) => e.preventDefault()}>

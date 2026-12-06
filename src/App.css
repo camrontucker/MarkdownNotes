@@ -972,6 +972,17 @@ body.resizing {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   padding: 4px;
 }
+/* No room on the right: to the left of the item; no room either side (a phone): over the item, below it. */
+.context-menu .submenu.flip {
+  left: auto;
+  right: calc(100% + 4px);
+}
+.context-menu .submenu.below {
+  left: auto;
+  right: 0;
+  top: 100%;
+  z-index: 1;
+}
 
 .context-menu button.open {
   background: var(--bg-hover);

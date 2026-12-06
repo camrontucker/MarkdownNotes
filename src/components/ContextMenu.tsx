@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Popover } from './Popover';
 
 export interface MenuAction {
@@ -31,6 +31,25 @@ interface MenuItemsProps {
   onPreviewEnd?: () => void;
 }
 
+/**
+ * A submenu opens to the right of its item; to the left when there's no room on the right; and below
+ * the item, over the menu, when there's room on neither side.
+ */
+function Submenu({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.getBoundingClientRect().right <= window.innerWidth - 8) return;
+    el.classList.add('flip');
+    if (el.getBoundingClientRect().left < 8) el.classList.replace('flip', 'below');
+  }, []);
+  return (
+    <div ref={ref} className="context-menu list submenu">
+      {children}
+    </div>
+  );
+}
+
 function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   return actions.map((action) => (
@@ -57,9 +76,9 @@ function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
         {action.submenu && <span className="submenu-arrow">›</span>}
       </button>
       {action.submenu && openSubmenu === action.label && (
-        <div className="context-menu list submenu">
+        <Submenu>
           <MenuItems actions={action.submenu} layout="list" onClose={onClose} onPreviewEnd={onPreviewEnd} />
-        </div>
+        </Submenu>
       )}
     </div>
   ));
