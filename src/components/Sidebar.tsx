@@ -8,6 +8,7 @@ import { CollapsedRail } from './CollapsedRail';
 import { ContextMenu, type MenuAction } from './ContextMenu';
 import { Icon } from './Icon';
 import { RenameInput } from './RenameInput';
+import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 
 /** A folder id, or null for the top level. */
 type Target = string | null;
@@ -71,6 +72,7 @@ export function Sidebar({
   footer,
   onOpenTrash,
 }: SidebarProps) {
+  const mobile = useMediaQuery(MOBILE_QUERY);
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -457,8 +459,9 @@ export function Sidebar({
               if (file) onImport(file);
             }}
           />
-          <button className="square-btn" title="Hide sidebar" onClick={onToggleCollapsed}>
-            <Icon name="sidebar" />
+          {/* On a phone the list is a panel over the note, so this closes it. */}
+          <button className="square-btn" title={mobile ? 'Close' : 'Hide sidebar'} onClick={onToggleCollapsed}>
+            <Icon name={mobile ? 'x' : 'sidebar'} />
           </button>
         </div>
       </div>
