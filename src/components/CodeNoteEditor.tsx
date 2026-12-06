@@ -22,6 +22,7 @@ import { parseCsv, rowsToCsv, rowsToMarkdown, rowsToObjects, type CsvData } from
 import { redo, undo } from '@codemirror/commands';
 import { ResizeHandle } from './ResizeHandle';
 import { MobileToolbar } from './MobileToolbar';
+import { useMobileLock } from '../useMobileLock';
 
 interface CodeNoteEditorProps {
   type: NoteType;
@@ -176,6 +177,8 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   // Plain text has no tree view: the editor is the whole note.
   const editorVisible = !structured || (mobile ? mobilePane === 'editor' : showEditor);
   const previewVisible = structured && (mobile ? mobilePane !== 'editor' : showPreview);
+  // Phones: the lock makes the editor and the tree / table view read only, with no tools.
+  const [locked, toggleLock] = useMobileLock();
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -320,6 +323,8 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     <MobileToolbar
       menu={menuButton}
       views={viewButtons}
+      locked={locked}
+      onLock={toggleLock}
       common={
         <>
           {tools.slice(0, 2).map(toolButton)}
@@ -339,6 +344,8 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   ) : (
     <MobileToolbar
       menu={menuButton}
+      locked={locked}
+      onLock={toggleLock}
       common={
         <div className="format-group">
           {typeButton}
@@ -381,6 +388,8 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
               theme={theme}
               extensions={extensions}
               onChange={onChange}
+              readOnly={locked}
+              editable={!locked}
               basicSetup={{ lineNumbers: true, foldGutter: structured }}
               placeholder={structured ? undefined : 'Start typing…'}
             />
@@ -400,22 +409,22 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
               {type === 'csv' ? (
                 <CsvTable
                   data={csv}
-                  onEdit={(rows) => rewrite(rowsToCsv(rows, csv && 'delimiter' in csv ? csv.delimiter : ','))}
+                  onEdit={locked ? undefined : (rows) => rewrite(rowsToCsv(rows, csv && 'delimiter' in csv ? csv.delimiter : ','))}
                   onUndo={() => editorRef.current?.view && undo(editorRef.current.view)}
                   onRedo={() => editorRef.current?.view && redo(editorRef.current.view)}
                 />
               ) : type === 'xml' ? (
                 <XmlTree
                   parsed={xml}
-                  onEdit={(op) => {
+                  onEdit={locked ? undefined : (op) => {
                     const result = applyXmlOp(content, op);
                     if (result) rewrite(result.text);
                     return result;
                   }}
-                  onStart={() => rewrite('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n</root>\n')}
+                  onStart={locked ? undefined : () => rewrite('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n</root>\n')}
                 />
               ) : (
-                parsed !== undefined && <JsonTree parsed={parsed} format={format!} onEdit={editTree} />
+                parsed !== undefined && <JsonTree parsed={parsed} format={format!} onEdit={locked ? undefined : editTree} />
               )}
             </div>
           </>

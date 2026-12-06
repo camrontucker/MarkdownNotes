@@ -26,8 +26,8 @@ interface Editing {
 
 interface CsvTableProps {
   data: CsvData | { error: string } | null;
-  /** Called with the whole table after an edit; the note's text is rewritten from it. */
-  onEdit: (rows: string[][]) => void;
+  /** Called with the whole table after an edit; the note's text is rewritten from it. None: read only. */
+  onEdit?: (rows: string[][]) => void;
   /** Undo / redo the note's last change (the editor's history), for Ctrl+Z in the table. */
   onUndo: () => void;
   onRedo: () => void;
@@ -38,7 +38,10 @@ interface CsvTableProps {
  * and use the row and column menus, or right-click, to insert or delete. Column headings sort the view;
  * the filter narrows it. Sorting and filtering only change what's shown, never the note.
  */
-export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
+export function CsvTable({ data, onEdit: edit, onUndo, onRedo }: CsvTableProps) {
+  // Read only: sorting and filtering still work; nothing changes the note.
+  const readOnly = !edit;
+  const onEdit = (rows: string[][]) => edit?.(rows);
   const [hasHeader, setHasHeader] = useStoredBoolean('mdnotes.csvHeader', true);
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   const [filter, setFilter] = useState('');
@@ -86,11 +89,13 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
   if (!data || rows.length === 0) {
     return (
       <div className="json-empty csv-start">
-        <p>Empty. Type or paste CSV in the editor, one row per line, or start a table here.</p>
-        <button onClick={() => onEdit([['Column 1', 'Column 2'], ['', '']])}>
-          <Icon name="table" />
-          Start a table
-        </button>
+        <p>Empty. Type or paste CSV in the editor, one row per line{readOnly ? '.' : ', or start a table here.'}</p>
+        {!readOnly && (
+          <button onClick={() => onEdit([['Column 1', 'Column 2'], ['', '']])}>
+            <Icon name="table" />
+            Start a table
+          </button>
+        )}
       </div>
     );
   }
@@ -137,7 +142,7 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
   }
 
   function startEditing(r: number, c: number) {
-    if (editing?.r === r && editing.c === c) return;
+    if (readOnly || (editing?.r === r && editing.c === c)) return;
     if (editing) commit({ r, c });
     else setEditing({ r, c, value: rows[r]?.[c] ?? '' });
   }
@@ -169,7 +174,7 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
     setSort((s) => (s?.col === c ? null : s && s.col > c ? { ...s, col: s.col - 1 } : s));
   }
 
-  const rowActions = (r: number): MenuAction[] => [
+  const rowActions = (r: number): MenuAction[] => readOnly ? [] : [
     { label: 'Insert row above', icon: <Icon name="plus" />, run: () => insertRow(r) },
     { label: 'Insert row below', icon: <Icon name="plus" />, run: () => insertRow(r + 1) },
     { label: 'Delete row', icon: <Icon name="trash" />, danger: true, run: () => deleteRow(r) },
@@ -177,14 +182,17 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
   const columnActions = (c: number): MenuAction[] => [
     { label: 'Sort ascending', icon: <Icon name="chevron-down" />, run: () => setSort({ col: c, dir: 1 }) },
     { label: 'Sort descending', icon: <Icon name="chevron-down" />, run: () => setSort({ col: c, dir: -1 }) },
-    { label: 'Insert column left', icon: <Icon name="plus" />, run: () => insertColumn(c) },
-    { label: 'Insert column right', icon: <Icon name="plus" />, run: () => insertColumn(c + 1) },
-    { label: 'Delete column', icon: <Icon name="trash" />, danger: true, run: () => deleteColumn(c) },
+    ...(readOnly ? [] : [
+      { label: 'Insert column left', icon: <Icon name="plus" />, run: () => insertColumn(c) },
+      { label: 'Insert column right', icon: <Icon name="plus" />, run: () => insertColumn(c + 1) },
+      { label: 'Delete column', icon: <Icon name="trash" />, danger: true, run: () => deleteColumn(c) },
+    ]),
   ];
 
   function openMenu(e: React.MouseEvent, actions: MenuAction[]) {
     e.preventDefault();
     e.stopPropagation();
+    if (!actions.length) return;
     commit();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setMenu({ x: e.type === 'contextmenu' ? e.clientX : rect.left, y: e.type === 'contextmenu' ? e.clientY : rect.bottom + 2, actions });
@@ -270,7 +278,7 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
                 >
                   <div className="csv-th">
                     {hasHeader ? (
-                      <span className="csv-th-name" title="Click to rename" onClick={() => startEditing(0, c)}>
+                      <span className="csv-th-name" title={readOnly ? undefined : 'Click to rename'} onClick={() => startEditing(0, c)}>
                         {cell(0, c, view.header[c]?.trim() ? view.header[c] : undefined, true) }
                         {!view.header[c]?.trim() && !(editing?.r === 0 && editing.c === c) && <span className="csv-unnamed">Column {c + 1}</span>}
                       </span>
@@ -289,16 +297,18 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
                 </th>
               ))}
               <th className="csv-add-col">
-                <button title="Add a column" onClick={() => insertColumn(width)}>
-                  <Icon name="plus" />
-                </button>
+                {!readOnly && (
+                  <button title="Add a column" onClick={() => insertColumn(width)}>
+                    <Icon name="plus" />
+                  </button>
+                )}
               </th>
             </tr>
           </thead>
           <tbody>
             {shown.map(({ cells, r }) => (
               <tr key={r}>
-                <td className="csv-rownum" title="Row options" onClick={(e) => openMenu(e, rowActions(r))} onContextMenu={(e) => openMenu(e, rowActions(r))}>
+                <td className="csv-rownum" title={readOnly ? undefined : 'Row options'} onClick={(e) => openMenu(e, rowActions(r))} onContextMenu={(e) => openMenu(e, rowActions(r))}>
                   {hasHeader ? r : r + 1}
                 </td>
                 {Array.from({ length: width }, (_, c) => (
@@ -316,10 +326,12 @@ export function CsvTable({ data, onEdit, onUndo, onRedo }: CsvTableProps) {
             ))}
           </tbody>
         </table>
-        <button className="csv-add-row" onClick={() => insertRow(lastRow)}>
-          <Icon name="plus" />
-          Add row
-        </button>
+        {!readOnly && (
+          <button className="csv-add-row" onClick={() => insertRow(lastRow)}>
+            <Icon name="plus" />
+            Add row
+          </button>
+        )}
         {view.body.length > MAX_ROWS && <p className="csv-more">Showing the first {MAX_ROWS} rows. Filter to find others.</p>}
       </div>
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={menu.actions} onClose={() => setMenu(null)} />}

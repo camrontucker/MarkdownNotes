@@ -3,13 +3,11 @@ import { useStoredString } from '../storage';
 import { Icon } from './Icon';
 
 /**
- * A note's toolbar on a phone: a top bar with only a switch for the tools and the view buttons; under it,
- * when switched on (remembered), a row of the common tools; and, when there are more, a button that
- * expands a panel with the rest, wrapped onto rows. Goes inside `.editor-toolbar.mobile`.
+ * A note's toolbar on a phone: a top bar with only a switch for the tools, the view buttons and the lock;
+ * under it, when switched on (remembered), a row of the common tools; and, when there are more, a button
+ * that expands a panel with the rest, wrapped onto rows. Goes inside `.editor-toolbar.mobile`.
  */
-export function MobileToolbar({ menu, views, common, more, onToggle, noTools = false }: {
-  /** No tools (a read-only view): no switch, and no tools row however it was left. */
-  noTools?: boolean;
+export function MobileToolbar({ menu, views, common, more, onToggle, locked = false, onLock }: {
   /** The button that opens the notes list, at the far left of the top bar. */
   menu?: ReactNode;
   /** The view buttons (editor, preview) at the right of the top bar. */
@@ -19,29 +17,51 @@ export function MobileToolbar({ menu, views, common, more, onToggle, noTools = f
   more?: ReactNode;
   /** Before the tools show, hide or expand (e.g. to close an open menu). */
   onToggle?: () => void;
+  /** Read only: no tools switch, and no tools however they were left. */
+  locked?: boolean;
+  /** Locks or unlocks the note; with it, a lock button after the view buttons. */
+  onLock?: () => void;
 }) {
   const [toolsShown, setToolsShown] = useStoredString('mdnotes.mobileTools', 'hidden');
   const [expanded, setExpanded] = useState(false);
-  const showing = toolsShown === 'shown' && !noTools;
+  const showing = toolsShown === 'shown' && !locked;
   // Buttons here don't take the focus, so the caret stays where it was in the note.
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
   return (
     <>
       <div className="mobile-bar">
         {menu}
-        {!noTools && <button
-          className={`tool-btn ${showing ? 'open' : ''}`}
-          title={showing ? 'Hide toolbar' : 'Show toolbar'}
-          aria-pressed={showing}
-          onMouseDown={keepFocus}
-          onClick={() => {
-            onToggle?.();
-            setToolsShown(showing ? 'hidden' : 'shown');
-          }}
-        >
-          <Icon name="sliders" />
-        </button>}
-        <div className="toolbar-right">{views}</div>
+        {!locked && (
+          <button
+            className={`tool-btn ${showing ? 'open' : ''}`}
+            title={showing ? 'Hide toolbar' : 'Show toolbar'}
+            aria-pressed={showing}
+            onMouseDown={keepFocus}
+            onClick={() => {
+              onToggle?.();
+              setToolsShown(showing ? 'hidden' : 'shown');
+            }}
+          >
+            <Icon name="sliders" />
+          </button>
+        )}
+        <div className="toolbar-right">
+          {views}
+          {onLock && (
+            <button
+              className={`tool-btn ${locked ? 'open' : ''}`}
+              title={locked ? 'Locked (read only): unlock to edit' : 'Lock (read only)'}
+              aria-pressed={locked}
+              onMouseDown={keepFocus}
+              onClick={() => {
+                onToggle?.();
+                onLock();
+              }}
+            >
+              <Icon name={locked ? 'lock' : 'unlock'} />
+            </button>
+          )}
+        </div>
       </div>
       {showing && (
         <div className="mobile-tools">

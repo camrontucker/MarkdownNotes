@@ -23,6 +23,7 @@ import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
 import { TableTools } from './TableTools';
 import { Toolbar } from './Toolbar';
+import { useMobileLock } from '../useMobileLock';
 
 interface EditorProps {
   content: string;
@@ -72,13 +73,13 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
-  // Phones have room for one pane; the view buttons switch between the editor, the preview, and the
-  // preview locked (read only: no editing, and no tools).
+  // Phones have room for one pane; the view buttons switch between the editor and the preview. The lock
+  // makes either one read only, with no tools.
   const mobile = useMediaQuery(MOBILE_QUERY);
   const [mobilePane, setMobilePane] = useStoredString('mdnotes.mobilePane', 'preview');
   const editorVisible = mobile ? mobilePane === 'editor' : showEditor;
   const previewVisible = mobile ? mobilePane !== 'editor' : showPreview;
-  const locked = mobile && mobilePane === 'locked';
+  const [locked, toggleLock] = useMobileLock();
   const toggleEditor = () => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v));
   const togglePreview = () => (mobile ? setMobilePane('preview') : setShowPreview((v) => !v));
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
@@ -339,7 +340,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       <Toolbar
         mobile={mobile}
         menuButton={menuButton}
-        noTools={locked}
+        locked={locked}
+        onLock={toggleLock}
         noteButtons={
           <>
             {typeButton}
@@ -362,18 +364,13 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
           <Icon name="edit" />
         </button>
         <button
-          className={`tool-btn ${previewVisible && !locked ? 'open' : ''}`}
+          className={`tool-btn ${previewVisible ? 'open' : ''}`}
           title={mobile ? 'Preview' : previewVisible ? 'Hide preview' : 'Show preview'}
           disabled={!mobile && previewVisible && !editorVisible}
           onClick={togglePreview}
         >
           <Icon name="eye" />
         </button>
-        {mobile && (
-          <button className={`tool-btn ${locked ? 'open' : ''}`} title="Read only" aria-pressed={locked} onClick={() => setMobilePane('locked')}>
-            <Icon name="lock" />
-          </button>
-        )}
         {/* Phones have settings in the side rail. */}
         {!mobile && settingsButton}
       </Toolbar>
@@ -388,6 +385,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
               theme={theme}
               extensions={extensions}
               onChange={onChange}
+              readOnly={locked}
+              editable={!locked}
               basicSetup={{ lineNumbers: true, foldGutter: false }}
             />
           </div>

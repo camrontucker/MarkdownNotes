@@ -123,8 +123,10 @@ interface ToolbarProps {
   mobile?: boolean;
   /** Phones: the button that opens the notes list. */
   menuButton?: ReactNode;
-  /** Phones: no tools at all (a read-only view), only the menu and view buttons. */
-  noTools?: boolean;
+  /** Phones: the note is read only, so there are no tools, only the menu, view and lock buttons. */
+  locked?: boolean;
+  /** Phones: locks or unlocks the note. */
+  onLock?: () => void;
   noteButtons?: ReactNode;
   blockLabel: string;
   /** Inline formats at the caret, shown as pressed buttons. */
@@ -137,7 +139,7 @@ interface ToolbarProps {
   children?: ReactNode;
 }
 
-export function Toolbar({ mobile = false, menuButton, noTools = false, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
+export function Toolbar({ mobile = false, menuButton, locked, onLock, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
   const close = useCallback(() => {
     onPreview?.(null);
@@ -202,7 +204,8 @@ export function Toolbar({ mobile = false, menuButton, noTools = false, noteButto
         <MobileToolbar
           menu={menuButton}
           views={children}
-          noTools={noTools}
+          locked={locked}
+          onLock={onLock}
           onToggle={close}
           common={common.map(renderTool)}
           more={
