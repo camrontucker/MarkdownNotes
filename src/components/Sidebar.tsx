@@ -39,8 +39,6 @@ interface SidebarProps {
   onExport: () => void;
   onImport: (file: File) => void;
   footer?: ReactNode;
-  /** Shown at the bottom of the collapsed rail too (phones put settings there). */
-  railFooter?: ReactNode;
   onOpenTrash: () => void;
 }
 
@@ -71,7 +69,6 @@ export function Sidebar({
   onExport,
   onImport,
   footer,
-  railFooter,
   onOpenTrash,
 }: SidebarProps) {
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
@@ -421,7 +418,6 @@ export function Sidebar({
           openFolders(pathTo(folders, id));
           onToggleCollapsed();
         }}
-        footer={railFooter}
       />
     );
   }

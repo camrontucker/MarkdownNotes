@@ -1441,7 +1441,6 @@ body.resizing {
 }
 
 /* ---------- Phones ---------- */
-.rail-footer { margin-top: auto; padding: 8px 0 12px; }
 .sidebar-settings { display: flex; justify-content: flex-end; padding: 8px 12px; border-top: 1px solid var(--border); }
 @media (max-width: 700px) {
   /* The open notes list slides over the note instead of squeezing it. */
@@ -1453,7 +1452,8 @@ body.resizing {
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
   }
   .sidebar-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, 0.35); }
-  .sidebar.collapsed { width: 44px; }
+  /* With no note open, the notes-list button sits at the top left. */
+  .empty-menu { position: absolute; top: 4px; left: 6px; }
 
   .tool-label { display: none; }
   .toolbar-right { flex-shrink: 0; gap: 2px; }
@@ -1462,7 +1462,8 @@ body.resizing {
 /* Phones: a top bar with the toolbar switch and the view buttons; under it, when switched on, a row of
    the common tools spread across the width, and below that, when expanded, every other tool, wrapped. */
 .editor-toolbar.mobile { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
-.mobile-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px; }
+.mobile-bar { display: flex; align-items: center; gap: 2px; padding: 2px 6px; }
+.mobile-bar .toolbar-right { margin-left: auto; }
 .mobile-tools { border-top: 1px solid var(--border-soft); padding: 2px 6px; }
 .mobile-tools-row { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
 /* Text buttons (a code note's tools) sit together on the left, with the expand button at the right. */
@@ -1526,7 +1527,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .sidebar { min-height: 0; overflow: hidden; }
 .sidebar .note-list { min-height: 0; }
 .sidebar.collapsed .rail-items { flex: 1; min-height: 0; }
-.rail-footer, .sidebar-settings { flex-shrink: 0; }
+.sidebar-settings { flex-shrink: 0; }
 .sidebar-settings { justify-content: flex-start; }
 
 /* ---------- Note types ---------- */

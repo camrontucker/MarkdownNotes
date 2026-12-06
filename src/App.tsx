@@ -17,6 +17,7 @@ import { useSync } from './useSync';
 import { useNotesStore } from './useNotesStore';
 import { useVersionCapture } from './history/useVersionCapture';
 import { HistoryButton } from './components/HistoryPanel';
+import { Icon } from './components/Icon';
 import type { BinnedFolder, Folder, ItemRef, Note, NoteType } from './types';
 import { useSettings } from './useSettings';
 import './App.css';
@@ -151,6 +152,8 @@ function App() {
     const note = newNote(folderId, type);
     setNotes((prev) => [note, ...prev]);
     setActiveId(note.id);
+    // On a phone the open list covers the note; a new note shows straight away.
+    if (mobile) setCollapsed(true);
   }
 
   function createFolder(parentId: string | null): string {
@@ -211,10 +214,17 @@ function App() {
 
   const prompt = pendingDelete && deletePrompt(pendingDelete);
 
+  // Phones: no side rail; the notes list opens from this button, at the far left of the note's top bar.
+  const menuButton = mobile && (
+    <button className="tool-btn menu-toggle" title="Notes" aria-label="Open the notes list" onClick={() => setCollapsed(false)}>
+      <Icon name="menu" />
+    </button>
+  );
+
   return (
     <div className="app">
       <SyncBanner sync={sync} />
-      <Sidebar
+      {(!mobile || !collapsed) && <Sidebar
         notes={notes}
         folders={folders}
         activeId={activeId}
@@ -236,8 +246,7 @@ function App() {
         onImport={startImport}
         onOpenTrash={() => setTrashOpen(true)}
         footer={mobile && <div className="sidebar-settings"><SettingsButton settings={settings} sync={sync} /></div>}
-        railFooter={mobile && <SettingsButton settings={settings} sync={sync} />}
-      />
+      />}
       {trashOpen && (
         <TrashPanel
           deleted={store.deleted}
@@ -310,6 +319,7 @@ function App() {
           key={activeNote.id}
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
+          menuButton={menuButton}
           typeButton={<NoteTypeButton type="sketch" empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
           settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
           historyButton={<HistoryButton sketch noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />}
@@ -323,6 +333,7 @@ function App() {
             onChange={(content) => editNote(activeNote.id, content)}
             theme={settings.theme}
             reveal={reveal}
+            menuButton={menuButton}
             typeButton={<NoteTypeButton type={typeOf(activeNote)} empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
             settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
             historyButton={
@@ -337,6 +348,7 @@ function App() {
           theme={settings.theme}
           diagramStyle={settings.diagramStyle}
           reveal={reveal}
+          menuButton={menuButton}
           typeButton={<NoteTypeButton type="markdown" empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
           settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
           historyButton={
@@ -345,6 +357,7 @@ function App() {
         />
       ) : (
         <div className="editor-area empty-editor">
+          {menuButton && <div className="empty-menu">{menuButton}</div>}
           <SettingsButton settings={settings} sync={sync} className="empty-theme-toggle" />
           <p>Select or create a note to get started.</p>
         </div>

@@ -13,7 +13,7 @@ type Tool = 'pen' | 'eraser';
  * was erased). As a Sketch note's editor (`embedded`), it sits in the page and saves each change through
  * `onChange`; `toolbarEnd` adds the note's own buttons to its toolbar.
  */
-export function SketchPad({ initial, onDone, onCancel, embedded = false, onChange, toolbarEnd }: {
+export function SketchPad({ initial, onDone, onCancel, embedded = false, onChange, toolbarStart, toolbarEnd }: {
   initial?: Sketch;
   /** The finished sketch (null: none, e.g. all erased or replaced by text), and text converted from it to put after it. */
   onDone?: (sketch: Sketch | null, text?: string) => void;
@@ -21,6 +21,8 @@ export function SketchPad({ initial, onDone, onCancel, embedded = false, onChang
   embedded?: boolean;
   /** Embedded: the sketch's text after each change. */
   onChange?: (source: string) => void;
+  /** Embedded: buttons at the start of the toolbar (on phones, the one that opens the notes list). */
+  toolbarStart?: React.ReactNode;
   toolbarEnd?: React.ReactNode;
 }) {
   const [convert, setConvert] = useState<
@@ -232,6 +234,7 @@ export function SketchPad({ initial, onDone, onCancel, embedded = false, onChang
   return (
     <div className={`sketch-pad ${embedded ? 'embedded' : ''}`} role={embedded ? undefined : 'dialog'} aria-label="Drawing pad">
       <div className="sketch-bar">
+        {embedded && toolbarStart}
         {!embedded && (
           <button className="sketch-btn" onClick={cancel}>
             Cancel

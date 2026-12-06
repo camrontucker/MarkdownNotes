@@ -33,6 +33,8 @@ interface EditorProps {
   historyButton: React.ReactNode;
   /** Shows the note's kind and changes it. */
   typeButton: React.ReactNode;
+  /** Phones: opens the notes list, at the far left of the top bar. */
+  menuButton?: React.ReactNode;
   /** Selects and scrolls to this text (case-insensitive), e.g. a search match. */
   reveal?: { text: string; n: number } | null;
 }
@@ -66,7 +68,7 @@ function blockCopyData(el: HTMLElement): CopyData {
   return { text: el.innerText.trim(), html: el.outerHTML };
 }
 
-export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, typeButton, reveal }: EditorProps) {
+export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, typeButton, menuButton, reveal }: EditorProps) {
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -334,6 +336,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     <div className="editor-area">
       <Toolbar
         mobile={mobile}
+        menuButton={menuButton}
         noteButtons={
           <>
             {typeButton}

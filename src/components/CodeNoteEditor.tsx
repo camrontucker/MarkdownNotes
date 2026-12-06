@@ -31,6 +31,8 @@ interface CodeNoteEditorProps {
   typeButton: React.ReactNode;
   settingsButton: React.ReactNode;
   historyButton: React.ReactNode;
+  /** Phones: opens the notes list, at the far left of the top bar. */
+  menuButton?: React.ReactNode;
   reveal?: { text: string; n: number } | null;
 }
 
@@ -163,7 +165,7 @@ const yamlLinter = (getYaml: () => YamlModule | null) =>
  * Editor for non-Markdown notes. JSON and YAML get syntax checking, tools and a tree view;
  * plain text is just the editor. Loaded on first use, so Markdown-only use never downloads it.
  */
-export default function CodeNoteEditor({ type, content, onChange, theme, typeButton, settingsButton, historyButton, reveal }: CodeNoteEditorProps) {
+export default function CodeNoteEditor({ type, content, onChange, theme, typeButton, settingsButton, historyButton, menuButton, reveal }: CodeNoteEditorProps) {
   const format = FORMAT_NAME[type];
   const structured = !!format;
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
@@ -316,6 +318,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   // buttons (type, history) in the expanded panel. Plain text has only the note's buttons, in the row.
   const mobileToolbar = structured ? (
     <MobileToolbar
+      menu={menuButton}
       views={viewButtons}
       common={
         <>
@@ -335,6 +338,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     />
   ) : (
     <MobileToolbar
+      menu={menuButton}
       common={
         <div className="format-group">
           {typeButton}

@@ -121,6 +121,8 @@ interface ToolbarProps {
    * The tools are a row of the common ones, with the rest (and `noteButtons`) in a panel that expands.
    */
   mobile?: boolean;
+  /** Phones: the button that opens the notes list. */
+  menuButton?: ReactNode;
   noteButtons?: ReactNode;
   blockLabel: string;
   /** Inline formats at the caret, shown as pressed buttons. */
@@ -133,7 +135,7 @@ interface ToolbarProps {
   children?: ReactNode;
 }
 
-export function Toolbar({ mobile = false, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
+export function Toolbar({ mobile = false, menuButton, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
   const close = useCallback(() => {
     onPreview?.(null);
@@ -196,6 +198,7 @@ export function Toolbar({ mobile = false, noteButtons, blockLabel, activeMarks, 
     <div className={`editor-toolbar ${mobile ? 'mobile' : ''}`}>
       {mobile ? (
         <MobileToolbar
+          menu={menuButton}
           views={children}
           onToggle={close}
           common={common.map(renderTool)}

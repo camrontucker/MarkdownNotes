@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { TreeEntry } from '../folderTree';
 import { noteTitle } from '../noteText';
 import { NoteBadge } from './NoteBadge';
@@ -12,8 +11,6 @@ interface CollapsedRailProps {
   onNewNote: () => void;
   onSelectNote: (id: string) => void;
   onOpenFolder: (id: string) => void;
-  /** Pinned to the bottom of the rail, e.g. the settings button on phones. */
-  footer?: ReactNode;
 }
 
 export function CollapsedRail({
@@ -24,7 +21,6 @@ export function CollapsedRail({
   onNewNote,
   onSelectNote,
   onOpenFolder,
-  footer,
 }: CollapsedRailProps) {
   return (
     <div className="sidebar collapsed">
@@ -57,7 +53,6 @@ export function CollapsedRail({
           )
         )}
       </div>
-      {footer && <div className="rail-footer">{footer}</div>}
     </div>
   );
 }

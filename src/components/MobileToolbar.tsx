@@ -7,7 +7,9 @@ import { Icon } from './Icon';
  * when switched on (remembered), a row of the common tools; and, when there are more, a button that
  * expands a panel with the rest, wrapped onto rows. Goes inside `.editor-toolbar.mobile`.
  */
-export function MobileToolbar({ views, common, more, onToggle }: {
+export function MobileToolbar({ menu, views, common, more, onToggle }: {
+  /** The button that opens the notes list, at the far left of the top bar. */
+  menu?: ReactNode;
   /** The view buttons (editor, preview) at the right of the top bar. */
   views?: ReactNode;
   common: ReactNode;
@@ -24,6 +26,7 @@ export function MobileToolbar({ views, common, more, onToggle }: {
   return (
     <>
       <div className="mobile-bar">
+        {menu}
         <button
           className={`tool-btn ${showing ? 'open' : ''}`}
           title={showing ? 'Hide toolbar' : 'Show toolbar'}

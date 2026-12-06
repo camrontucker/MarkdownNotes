@@ -6,9 +6,11 @@ import { SketchPad } from './SketchPad';
  * A Sketch note: the whole page is a drawing, saved as it's drawn. There's no text pane. When the note
  * changes from elsewhere (a restored version, another device), the drawing reloads.
  */
-export function SketchNoteEditor({ content, onChange, typeButton, historyButton, settingsButton }: {
+export function SketchNoteEditor({ content, onChange, menuButton, typeButton, historyButton, settingsButton }: {
   content: string;
   onChange: (content: string) => void;
+  /** Phones: opens the notes list, at the far left of the toolbar. */
+  menuButton?: ReactNode;
   typeButton: ReactNode;
   historyButton: ReactNode;
   settingsButton: ReactNode;
@@ -30,6 +32,7 @@ export function SketchNoteEditor({ content, onChange, typeButton, historyButton,
           setOwn(source);
           onChange(source);
         }}
+        toolbarStart={menuButton}
         toolbarEnd={
           <>
             {typeButton}
