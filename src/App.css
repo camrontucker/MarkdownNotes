@@ -1522,7 +1522,18 @@ body.resizing {
    even when a phone's keyboard opens or its address bar hides. */
 html, body { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 700px) {
-  .app { position: fixed; inset: 0; width: auto; height: auto; }
+  /* Pinned to the part of the screen that can be seen (above an open keyboard; see visibleScreen.ts),
+     so the top bar stays at the top while the note scrolls under it. */
+  .app {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--visible-top, 0px);
+    height: var(--visible-height, 100dvh);
+    width: auto;
+  }
+  /* Scrolling past the end of the note or a list doesn't carry on into the page. */
+  .preview-pane, .cm-scroller, .sidebar .note-list, .sketch-surface { overscroll-behavior: contain; }
 }
 .sidebar { min-height: 0; overflow: hidden; }
 .sidebar .note-list { min-height: 0; }

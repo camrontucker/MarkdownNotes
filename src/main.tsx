@@ -4,6 +4,7 @@ import favicon from './assets/favicon.svg?inline'
 import './index.css'
 import App from './App.tsx'
 import { completeSignInPopup } from './sync/oauth'
+import { followVisibleScreen } from './visibleScreen'
 
 // Set from the bundle (as a data URL) so the built single-file HTML needs no separate icon file.
 const icon = document.createElement('link')
@@ -18,6 +19,7 @@ if (!completeSignInPopup()) {
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     void navigator.serviceWorker.register('./sw.js').catch(() => {})
   }
+  followVisibleScreen()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
