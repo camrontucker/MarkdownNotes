@@ -31,6 +31,7 @@ export function MobileToolbar({ menu, views, common, more, onToggle, locked = fa
     <>
       <div className="mobile-bar">
         {menu}
+        {menu && !locked && <span className="mobile-bar-sep" aria-hidden="true" />}
         {!locked && (
           <button
             className={`tool-btn ${showing ? 'open' : ''}`}
