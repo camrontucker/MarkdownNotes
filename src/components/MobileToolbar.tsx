@@ -7,7 +7,9 @@ import { Icon } from './Icon';
  * when switched on (remembered), a row of the common tools; and, when there are more, a button that
  * expands a panel with the rest, wrapped onto rows. Goes inside `.editor-toolbar.mobile`.
  */
-export function MobileToolbar({ menu, views, common, more, onToggle }: {
+export function MobileToolbar({ menu, views, common, more, onToggle, noTools = false }: {
+  /** No tools (a read-only view): no switch, and no tools row however it was left. */
+  noTools?: boolean;
   /** The button that opens the notes list, at the far left of the top bar. */
   menu?: ReactNode;
   /** The view buttons (editor, preview) at the right of the top bar. */
@@ -20,14 +22,14 @@ export function MobileToolbar({ menu, views, common, more, onToggle }: {
 }) {
   const [toolsShown, setToolsShown] = useStoredString('mdnotes.mobileTools', 'hidden');
   const [expanded, setExpanded] = useState(false);
-  const showing = toolsShown === 'shown';
+  const showing = toolsShown === 'shown' && !noTools;
   // Buttons here don't take the focus, so the caret stays where it was in the note.
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
   return (
     <>
       <div className="mobile-bar">
         {menu}
-        <button
+        {!noTools && <button
           className={`tool-btn ${showing ? 'open' : ''}`}
           title={showing ? 'Hide toolbar' : 'Show toolbar'}
           aria-pressed={showing}
@@ -38,7 +40,7 @@ export function MobileToolbar({ menu, views, common, more, onToggle }: {
           }}
         >
           <Icon name="sliders" />
-        </button>
+        </button>}
         <div className="toolbar-right">{views}</div>
       </div>
       {showing && (

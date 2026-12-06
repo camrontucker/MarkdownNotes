@@ -123,6 +123,8 @@ interface ToolbarProps {
   mobile?: boolean;
   /** Phones: the button that opens the notes list. */
   menuButton?: ReactNode;
+  /** Phones: no tools at all (a read-only view), only the menu and view buttons. */
+  noTools?: boolean;
   noteButtons?: ReactNode;
   blockLabel: string;
   /** Inline formats at the caret, shown as pressed buttons. */
@@ -135,7 +137,7 @@ interface ToolbarProps {
   children?: ReactNode;
 }
 
-export function Toolbar({ mobile = false, menuButton, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
+export function Toolbar({ mobile = false, menuButton, noTools = false, noteButtons, blockLabel, activeMarks, listType, onRun, onPreview, children }: ToolbarProps) {
   const [open, setOpen] = useState<{ title: string; x: number; y: number } | null>(null);
   const close = useCallback(() => {
     onPreview?.(null);
@@ -200,6 +202,7 @@ export function Toolbar({ mobile = false, menuButton, noteButtons, blockLabel, a
         <MobileToolbar
           menu={menuButton}
           views={children}
+          noTools={noTools}
           onToggle={close}
           common={common.map(renderTool)}
           more={

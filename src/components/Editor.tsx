@@ -72,11 +72,13 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
-  // Phones have room for one pane; the two view buttons switch between them.
+  // Phones have room for one pane; the view buttons switch between the editor, the preview, and the
+  // preview locked (read only: no editing, and no tools).
   const mobile = useMediaQuery(MOBILE_QUERY);
   const [mobilePane, setMobilePane] = useStoredString('mdnotes.mobilePane', 'preview');
   const editorVisible = mobile ? mobilePane === 'editor' : showEditor;
   const previewVisible = mobile ? mobilePane !== 'editor' : showPreview;
+  const locked = mobile && mobilePane === 'locked';
   const toggleEditor = () => (mobile ? setMobilePane('editor') : setShowEditor((v) => !v));
   const togglePreview = () => (mobile ? setMobilePane('preview') : setShowPreview((v) => !v));
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
@@ -337,6 +339,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       <Toolbar
         mobile={mobile}
         menuButton={menuButton}
+        noTools={locked}
         noteButtons={
           <>
             {typeButton}
@@ -359,13 +362,18 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
           <Icon name="edit" />
         </button>
         <button
-          className={`tool-btn ${previewVisible ? 'open' : ''}`}
+          className={`tool-btn ${previewVisible && !locked ? 'open' : ''}`}
           title={mobile ? 'Preview' : previewVisible ? 'Hide preview' : 'Show preview'}
           disabled={!mobile && previewVisible && !editorVisible}
           onClick={togglePreview}
         >
           <Icon name="eye" />
         </button>
+        {mobile && (
+          <button className={`tool-btn ${locked ? 'open' : ''}`} title="Read only" aria-pressed={locked} onClick={() => setMobilePane('locked')}>
+            <Icon name="lock" />
+          </button>
+        )}
         {/* Phones have settings in the side rail. */}
         {!mobile && settingsButton}
       </Toolbar>
@@ -415,8 +423,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
               </div>
               <div
                 ref={previewRef}
-                className="markdown-preview"
-                contentEditable
+                className={`markdown-preview ${locked ? 'locked' : ''}`}
+                contentEditable={!locked}
                 suppressContentEditableWarning
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
                 onBlur={() => {
@@ -426,8 +434,10 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                 }}
                 onClick={(e) => {
                   const target = e.target as HTMLElement;
+                  // Read only: tasks don't tick and sketches don't open for drawing.
+                  if (locked && target.matches('input')) return e.preventDefault();
                   const sketch = target.closest<HTMLElement>('.md-sketch');
-                  if (sketch) return openSketch(sketch);
+                  if (sketch) return locked ? undefined : openSketch(sketch);
                   // A link opens, as on any page, rather than putting the caret in it; selecting part of a
                   // link's text (dragging) still edits it, as do the arrow keys.
                   const link = target.closest<HTMLAnchorElement>('a[href]');
@@ -446,10 +456,12 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   } else window.open(link.href, '_blank', 'noopener,noreferrer');
                 }}
                 onInput={(e) => {
+                  if (locked) return;
                   autoFormatOnInput(e.currentTarget, e.nativeEvent as InputEvent);
                   syncFromPreview();
                 }}
                 onKeyDown={(e) => {
+                  if (locked) return;
                   if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && autoFormatOnBackspace()) {
                     e.preventDefault();
                     syncFromPreview();
@@ -474,7 +486,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                 style={hoveredBlock ? { top: hoveredBlock.top, right: hoveredBlock.right } : { display: 'none' }}
                 data={() => (hoveredBlock ? blockCopyData(hoveredBlock.el) : { text: '' })}
               />
-              {hoveredCell && <TableTools cell={hoveredCell} onEdit={syncFromPreview} />}
+              {hoveredCell && !locked && <TableTools cell={hoveredCell} onEdit={syncFromPreview} />}
             </div>
           </>
         )}
