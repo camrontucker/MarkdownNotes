@@ -168,7 +168,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       preview.focus({ preventScroll: true });
       selectInPreview(preview, view.state.doc.toString(), from, to);
     }
-    if (pane && pane.scrollTop !== scrollTop) pane.scrollTop = scrollTop;
+    if (pane && pane.scrollTop !== scrollTop) pane.scrollTo({ top: scrollTop });
   }, [html, previewVisible, theme, diagramStyle, returnTick]);
 
   // Keep the toolbar's text style in step with the caret while editing in the preview.
