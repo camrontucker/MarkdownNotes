@@ -96,10 +96,26 @@ export function sourceRangeOf(preview: HTMLElement, source: string): SourceRange
     // An empty paragraph (a new line started in the preview) isn't in the source, which can't hold one:
     // it stands for a new paragraph after the end of the block before it.
     if (!(scope instanceof HTMLParagraphElement)) return null;
-    const lead = textBefore.trimEnd().slice(-30).split('\n').pop() ?? '';
-    if (!lead) return null;
-    const at = nthIndexOf(source, lead, countOf(textBefore, lead) - 1);
-    return at === -1 ? null : { from: at + lead.length, to: at + lead.length, newParagraph: true };
+    // Anchor on the end of the last block with text before it (lines started in the preview have no
+    // line breaks between them in the rendered text, so the text just before the caret can't be used).
+    const previous = [...preview.querySelectorAll<HTMLElement>(BLOCKS)]
+      .filter((el) => el.compareDocumentPosition(scope) & Node.DOCUMENT_POSITION_FOLLOWING && !el.contains(scope) && el.textContent?.trim())
+      .pop();
+    // Its last piece of text appears in the source as it is (the block's whole text may not: a status shows
+    // as its label only); the new paragraph goes after the end of that source line.
+    let last: Text | null = null;
+    const walker = previous && document.createTreeWalker(previous, NodeFilter.SHOW_TEXT);
+    for (let node = walker?.nextNode(); node; node = walker!.nextNode()) if (node.textContent?.trim()) last = node as Text;
+    if (!last) return null;
+    const lead = last.data.trimEnd().slice(-30).split('\n').pop() ?? '';
+    const upTo = document.createRange();
+    upTo.setStart(preview, 0);
+    upTo.setEnd(last, last.length);
+    const at = nthIndexOf(source, lead, countOf(upTo.toString(), lead) - 1);
+    if (!lead || at === -1) return null;
+    const lineEnd = source.indexOf('\n', at + lead.length);
+    const end = lineEnd === -1 ? source.length : lineEnd;
+    return { from: end, to: end, newParagraph: true };
   }
   const at = nthIndexOf(source, after, countOf(textBefore, after));
   return at === -1 ? null : { from: at, to: at };

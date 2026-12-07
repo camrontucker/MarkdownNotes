@@ -103,7 +103,25 @@ export const inlineCode = inline('`$`');
 export const image = inline('![$](https://)', 'image description');
 export const mention = inline('@[$]', 'Name');
 export const emoji = (char: string) => inline(char);
-export const status = (color: string) => inline(`:status[$]{${color}}`, 'STATUS');
+/**
+ * A status at the caret, its text selected. With the caret (or selection) in a status already, such as the
+ * one just added with its text still selected, the new one goes after it rather than inside it.
+ */
+export const status =
+  (color: string): Command =>
+  (view) => {
+    const { from, to } = view.state.selection.main;
+    const line = view.state.doc.lineAt(from);
+    for (const m of line.text.matchAll(/:status\[[^\]]*\]\{\w+\}/g)) {
+      const start = line.from + m.index!;
+      const end = start + m[0].length;
+      if (from < start || to > end) continue;
+      const text = end + ` :status[`.length;
+      apply(view, { changes: { from: end, insert: ` :status[STATUS]{${color}}` }, selection: EditorSelection.range(text, text + 'STATUS'.length) });
+      return;
+    }
+    inline(`:status[$]{${color}}`, 'STATUS')(view);
+  };
 /** Colors the selection; text that already has a color (selected inside it, or the whole `:color[…]{…}`) just changes color. */
 export const textColor =
   (color: string): Command =>
