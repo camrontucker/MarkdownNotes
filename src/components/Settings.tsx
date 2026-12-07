@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DIAGRAM_STYLES } from '../mermaidRender';
 import { fontByName, installedFonts, type FontKind } from '../previewFonts';
 import type { Sync } from '../useSync';
@@ -19,21 +19,17 @@ const THEMES = [
   { id: 'dark', label: 'Dark', icon: 'moon' },
 ] as const;
 
-/** Opens the settings panel: theme, preview typography, and future preferences. */
-export function SettingsButton({ settings, sync, className = '' }: { settings: Settings; sync: Sync; className?: string }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+/** Opens and closes the settings panel (the app shows it, so #settings can open it too). */
+export function SettingsButton({ open, onToggle, className = '' }: { open: boolean; onToggle: () => void; className?: string }) {
   return (
-    <>
-      <button className={`square-btn ${open ? 'open' : ''} ${className}`} title="Settings" onClick={() => setOpen((o) => !o)}>
-        <Icon name="settings" />
-      </button>
-      {open && <SettingsPanel settings={settings} sync={sync} onClose={close} />}
-    </>
+    <button className={`square-btn ${open ? 'open' : ''} ${className}`} title="Settings" onClick={onToggle}>
+      <Icon name="settings" />
+    </button>
   );
 }
 
-function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: Sync; onClose: () => void }) {
+/** The settings panel: theme, preview typography, storage, and other preferences. */
+export function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: Sync; onClose: () => void }) {
   const { themeChoice, setThemeChoice, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
   // All sections are on one scrolling page; the nav jumps to a section and marks the one being read.

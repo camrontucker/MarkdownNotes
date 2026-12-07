@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hashFor, noteLink, readRoute, type Panel } from './route';
 import { downloadBackup, mergeById, readBackup } from './backup';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
-import { SettingsButton } from './components/Settings';
+import { SettingsButton, SettingsPanel } from './components/Settings';
 import { TrashPanel, type RestoredNote } from './components/TrashPanel';
 import { SyncBanner } from './components/SyncBanner';
 import { isMobileScreen, MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
@@ -57,17 +58,33 @@ function App() {
   // The notes list leaves out the Archive (it's opened from the Trash).
   const listFolders = useMemo(() => folders.filter((f) => !archivedFolderIds.has(f.id)), [folders, archivedFolderIds]);
   const listNotes = useMemo(() => visibleNotes.filter((n) => !n.folderId || !archivedFolderIds.has(n.folderId)), [visibleNotes, archivedFolderIds]);
-  const [pinPrompt, setPinPrompt] = useState<{ folderId: string; mode: 'set' | 'unlock' } | null>(null);
+  /** Where the address sent us (#trash, #note/<id>…), read once at startup. */
+  const [startRoute] = useState(() => {
+    const route = readRoute();
+    const note = route.noteId ? notes.find((n) => n.id === route.noteId) : undefined;
+    return { ...route, note };
+  });
+  const lockToOpen = (note: Note | undefined) => (note && isLockedNote(note) ? (noteLockOf(folders, note) ?? note.lockId ?? null) : null);
+  const [pinPrompt, setPinPrompt] = useState<{ folderId: string; mode: 'set' | 'unlock' } | null>(() => {
+    const lockId = lockToOpen(startRoute.note);
+    return lockId ? { folderId: lockId, mode: 'unlock' } : null;
+  });
   const cancelPin = useCallback(() => setPinPrompt(null), []);
   const [pendingUnlock, setPendingUnlock] = useState<string | null>(null);
   const cancelRemoveLock = useCallback(() => setPendingUnlock(null), []);
-  const [trashOpen, setTrashOpen] = useState(false);
+  /** The open panel; it's also in the address, so #trash, #archive and #settings open it directly. */
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    startRoute.panel ?? (startRoute.note?.folderId && archivedFolderIds.has(startRoute.note.folderId) ? 'archive' : null)
+  );
+  const trashOpen = panel === 'trash' || panel === 'archive';
+  const setTrashOpen = (open: boolean) => setPanel(open ? 'trash' : null);
+  const toggleSettings = () => setPanel((p) => (p === 'settings' ? null : 'settings'));
   /** Deleted folders, so they can be restored from the Trash (deleted notes live in version history). */
   const [binFolders, setBinFolders] = useStoredList<BinnedFolder>('mdnotes.binFolders.v1', {});
   /** Text to select in the editor after opening a search result; 
  makes each request new. */
   const [reveal, setReveal] = useState<{ text: string; n: number } | null>(null);
-  const closeTrash = useCallback(() => setTrashOpen(false), []);
+  const closePanel = useCallback(() => setPanel(null), []);
   // Sync gets the notes as saved: those in locked folders only as their sealed text.
   const sync = useSync({ ...store, notes: store.saved });
   useVersionCapture(
@@ -75,7 +92,51 @@ function App() {
     (n) => !!n.sealed || !!noteLockOf(folders, n),
     (n) => folders.find((f) => f.id === (n.lockId ?? noteLockOf(folders, n)))?.lock
   );
-  const [activeId, setActiveId] = useState<string | null>(() => notes.find((n) => !isLockedNote(n))?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(() =>
+    startRoute.note && !archivedFolderIds.has(startRoute.note.folderId ?? '') ? startRoute.note.id : (notes.find((n) => !isLockedNote(n))?.id ?? null)
+  );
+
+  /** Opens a note from its address: a locked one asks for its folder's PIN; an archived one opens the Archive. */
+  function openLinkedNote(id: string): boolean {
+    const note = notes.find((n) => n.id === id);
+    if (!note) return false;
+    if (note.folderId && archivedFolderIds.has(note.folderId)) {
+      setPanel('archive');
+      return true;
+    }
+    setPanel(null);
+    setActiveId(id);
+    const lockId = lockToOpen(note);
+    if (lockId) setPinPrompt({ folderId: lockId, mode: 'unlock' });
+    return true;
+  }
+
+  // The address follows what's open: a panel, else the current note. Opening a panel adds a history
+  // entry (so Back closes it); switching notes just updates the address.
+  const shownHash = hashFor({ panel, noteId: activeId ?? undefined });
+  const lastPanel = useRef(panel);
+  useEffect(() => {
+    const opened = panel && !lastPanel.current;
+    lastPanel.current = panel;
+    if (location.hash === shownHash) return;
+    const url = shownHash || location.pathname + location.search;
+    if (opened) history.pushState(null, '', url);
+    else history.replaceState(null, '', url);
+  }, [shownHash, panel]);
+
+  // Typing an address, following a link, or Back/Forward.
+  useEffect(() => {
+    const follow = () => {
+      const route = readRoute();
+      if (route.panel) setPanel(route.panel);
+      else if (route.noteId && openLinkedNote(route.noteId)) return;
+      else setPanel(null);
+      // An unknown note (not in this browser): show where we are instead.
+      if (route.noteId) history.replaceState(null, '', hashFor({ panel: null, noteId: activeId ?? undefined }) || location.pathname);
+    };
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  });
   const mobile = useMediaQuery(MOBILE_QUERY);
   // Phones start with the notes list folded away, leaving the screen to the note.
   const [collapsed, setCollapsed] = useState(isMobileScreen);
@@ -434,10 +495,18 @@ function App() {
         onExport={() => downloadBackup(store.saved, folders)}
         onImport={startImport}
         onOpenTrash={() => setTrashOpen(true)}
-        footer={mobile && <div className="sidebar-settings"><SettingsButton settings={settings} sync={sync} /></div>}
+        onCopyLink={(id) => {
+          const link = noteLink(id);
+          // Where the clipboard isn't allowed, show the link to copy by hand.
+          navigator.clipboard.writeText(link).catch(() => window.prompt('Copy this link to the note:', link));
+        }}
+        footer={mobile && <div className="sidebar-settings"><SettingsButton open={panel === 'settings'} onToggle={toggleSettings} /></div>}
       />}
+      {panel === 'settings' && <SettingsPanel settings={settings} sync={sync} onClose={closePanel} />}
       {trashOpen && (
         <TrashPanel
+          tab={panel === 'archive' ? 'archive' : 'trash'}
+          onTab={setPanel}
           deleted={store.deleted}
           notes={notes}
           folders={folders}
@@ -451,7 +520,7 @@ function App() {
               setPendingDelete(items[0]);
             } else deleteArchived(items);
           }}
-          onClose={closeTrash}
+          onClose={closePanel}
           onRestore={restoreFromTrash}
           onForgetFolders={(entries) => {
             const gone = new Set(entries.map((e) => e.folders[0].id));
@@ -536,7 +605,7 @@ function App() {
           onChange={(content) => editNote(activeNote.id, content)}
           menuButton={menuButton}
           typeButton={<NoteTypeButton type="sketch" empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
-          settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
+          settingsButton={!mobile && <SettingsButton open={panel === 'settings'} onToggle={toggleSettings} />}
           historyButton={<HistoryButton sketch noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />}
         />
       ) : activeNote && typeOf(activeNote) !== 'markdown' ? (
@@ -550,7 +619,7 @@ function App() {
             reveal={reveal}
             menuButton={menuButton}
             typeButton={<NoteTypeButton type={typeOf(activeNote)} empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
-            settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
+            settingsButton={!mobile && <SettingsButton open={panel === 'settings'} onToggle={toggleSettings} />}
             historyButton={
               <HistoryButton plain noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />
             }
@@ -566,7 +635,7 @@ function App() {
           reveal={reveal}
           menuButton={menuButton}
           typeButton={<NoteTypeButton type="markdown" empty={!activeNote.content.trim()} onChange={(t) => changeType(activeNote, t)} />}
-          settingsButton={!mobile && <SettingsButton settings={settings} sync={sync} />}
+          settingsButton={!mobile && <SettingsButton open={panel === 'settings'} onToggle={toggleSettings} />}
           historyButton={
             <HistoryButton noteId={activeNote.id} content={activeNote.content} onRestore={(content) => editNote(activeNote.id, content)} />
           }
@@ -574,7 +643,7 @@ function App() {
       ) : (
         <div className="editor-area empty-editor">
           {menuButton && <div className="empty-menu">{menuButton}</div>}
-          <SettingsButton settings={settings} sync={sync} className="empty-theme-toggle" />
+          <SettingsButton open={panel === 'settings'} onToggle={toggleSettings} className="empty-theme-toggle" />
           <p>Select or create a note to get started.</p>
         </div>
       )}

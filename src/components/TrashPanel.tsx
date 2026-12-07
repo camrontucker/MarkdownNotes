@@ -42,6 +42,9 @@ interface DeletedFolder {
 type BinItem = DeletedNote | DeletedFolder;
 
 interface TrashPanelProps {
+  /** Which tab shows (it's in the address: #trash or #archive). */
+  tab: 'trash' | 'archive';
+  onTab: (tab: 'trash' | 'archive') => void;
   deleted: Tombstones;
   notes: Note[];
   folders: Folder[];
@@ -136,8 +139,7 @@ const deletedTitle = (v: Version) => (v.sealed ? 'Locked note' : noteTitle({ con
 
 /** Deleted notes and folders, kept in this browser until deleted forever. */
 export function TrashPanel(props: TrashPanelProps) {
-  const { deleted, notes, binFolders, onRestore, onForgetFolders, onClose } = props;
-  const [tab, setTab] = useState<'trash' | 'archive'>('trash');
+  const { tab, onTab, deleted, notes, binFolders, onRestore, onForgetFolders, onClose } = props;
   const [items, setItems] = useState<BinItem[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -190,7 +192,7 @@ export function TrashPanel(props: TrashPanelProps) {
   const targets = ticked.length ? ticked : selected ? [selected] : [];
 
   function switchTab(next: 'trash' | 'archive') {
-    setTab(next);
+    onTab(next);
     setChecked(new Set());
   }
 

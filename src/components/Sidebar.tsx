@@ -41,6 +41,8 @@ interface SidebarProps {
   onImport: (file: File) => void;
   footer?: ReactNode;
   onOpenTrash: () => void;
+  /** Copies a note's address (…#note/<id>), which opens it directly. */
+  onCopyLink: (noteId: string) => void;
   /** Whether a folder has a PIN lock, and if so whether it's open. */
   lockState: (folderId: string) => 'none' | 'locked' | 'open';
   /** Whether a folder can get a PIN (no folder above or below it has one). */
@@ -78,6 +80,7 @@ export function Sidebar({
   onImport,
   footer,
   onOpenTrash,
+  onCopyLink,
   lockState,
   canLock,
   canMoveInto,
@@ -162,7 +165,11 @@ export function Sidebar({
   function actionsFor(item: ItemRef): RowAction[] {
     const rename = { label: 'Rename', icon: <Icon name="pencil" />, menuOnly: true, run: () => setRenaming(item) };
     if (item.type === 'note') {
-      return [rename, { label: 'Delete note', icon: '×', danger: true, run: () => onDelete(item) }];
+      return [
+        rename,
+        { label: 'Copy link', icon: <Icon name="link" />, menuOnly: true, run: () => onCopyLink(item.id) },
+        { label: 'Delete note', icon: '×', danger: true, run: () => onDelete(item) },
+      ];
     }
     const lock = lockState(item.id);
     if (lock === 'locked') {
