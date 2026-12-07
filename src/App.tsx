@@ -20,6 +20,7 @@ import { HistoryButton } from './components/HistoryPanel';
 import { Icon } from './components/Icon';
 import type { BinnedFolder, Folder, ItemRef, Note, NoteType } from './types';
 import { useSettings } from './useSettings';
+import { showPreviewPane } from './mobilePane';
 import './App.css';
 
 function newNote(folderId: string | null, type: NoteType = 'markdown'): Note {
@@ -152,8 +153,11 @@ function App() {
     const note = newNote(folderId, type);
     setNotes((prev) => [note, ...prev]);
     setActiveId(note.id);
-    // On a phone the open list covers the note; a new note shows straight away.
-    if (mobile) setCollapsed(true);
+    // On a phone the open list covers the note; a new note shows straight away, in the preview.
+    if (mobile) {
+      setCollapsed(true);
+      showPreviewPane();
+    }
   }
 
   function createFolder(parentId: string | null): string {

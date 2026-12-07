@@ -554,7 +554,15 @@ body.resizing {
   color: var(--accent);
 }
 
-.tool-btn:hover,
+/* Hover only where there's a pointer that hovers: on a touch screen it sticks to the last button tapped,
+   which would look the same as open (the toolbar shown, the note locked). */
+@media (hover: hover) {
+  .tool-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+
 .tool-btn.open {
   background: var(--bg-hover);
   color: var(--text);

@@ -15,7 +15,7 @@ import { mermaidSource, renderMermaid, type DiagramStyle } from '../mermaidRende
 import { handleEnter } from '../previewKeys';
 import { autoFormatOnBackspace, autoFormatOnEnter, autoFormatOnInput } from '../previewAutoFormat';
 import { selectInPreview, sourceRangeOf } from '../previewSelection';
-import { useStoredBoolean, useStoredNumber, useStoredString } from '../storage';
+import { useStoredBoolean, useStoredNumber } from '../storage';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
 import { CopyButton, type CopyData } from './CopyButton';
@@ -24,6 +24,7 @@ import { ResizeHandle } from './ResizeHandle';
 import { TableTools } from './TableTools';
 import { Toolbar } from './Toolbar';
 import { useMobileLock } from '../useMobileLock';
+import { useMobilePane } from '../mobilePane';
 
 interface EditorProps {
   content: string;
@@ -76,7 +77,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   // Phones have room for one pane; the view buttons switch between the editor and the preview. The lock
   // makes either one read only, with no tools.
   const mobile = useMediaQuery(MOBILE_QUERY);
-  const [mobilePane, setMobilePane] = useStoredString('mdnotes.mobilePane', 'preview');
+  const [mobilePane, setMobilePane] = useMobilePane();
   const editorVisible = mobile ? mobilePane === 'editor' : showEditor;
   const previewVisible = mobile ? mobilePane !== 'editor' : showPreview;
   const [locked, toggleLock] = useMobileLock();

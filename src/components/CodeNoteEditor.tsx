@@ -5,7 +5,7 @@ import { yaml as yamlLanguage } from '@codemirror/lang-yaml';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { useStoredBoolean, useStoredNumber, useStoredString } from '../storage';
+import { useStoredBoolean, useStoredNumber } from '../storage';
 import { loadYaml, parseJson, parseYaml, type Json, type Parsed, type YamlModule } from '../structuredData';
 import type { NoteType } from '../types';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
@@ -23,6 +23,7 @@ import { redo, undo } from '@codemirror/commands';
 import { ResizeHandle } from './ResizeHandle';
 import { MobileToolbar } from './MobileToolbar';
 import { useMobileLock } from '../useMobileLock';
+import { useMobilePane } from '../mobilePane';
 
 interface CodeNoteEditorProps {
   type: NoteType;
@@ -172,7 +173,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
   const mobile = useMediaQuery(MOBILE_QUERY);
-  const [mobilePane, setMobilePane] = useStoredString('mdnotes.mobilePane', 'preview');
+  const [mobilePane, setMobilePane] = useMobilePane();
   const [previewWidth, setPreviewWidth] = useStoredNumber('mdnotes.previewWidth', 480);
   // Plain text has no tree view: the editor is the whole note.
   const editorVisible = !structured || (mobile ? mobilePane === 'editor' : showEditor);
