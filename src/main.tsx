@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import favicon from './assets/favicon.svg?inline'
 import './index.css'
 import App from './App.tsx'
+import { isNativeApp } from './native'
 import { completeSignInPopup } from './sync/oauth'
 import { followVisibleScreen } from './visibleScreen'
 
@@ -16,7 +17,8 @@ document.head.append(icon)
 // A cloud sign-in popup returning here hands its result to the app window instead of starting the app.
 if (!completeSignInPopup()) {
   // Caches the whole app after the first visit so it works offline (built site only; see vite.config.ts).
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // The phone apps carry their files with them, so they don't need it.
+  if (import.meta.env.PROD && !isNativeApp && 'serviceWorker' in navigator) {
     void navigator.serviceWorker.register('./sw.js').catch(() => {})
   }
   followVisibleScreen()

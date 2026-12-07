@@ -25,6 +25,7 @@ import { TableTools } from './TableTools';
 import { Toolbar } from './Toolbar';
 import { useMobileLock } from '../useMobileLock';
 import { useMobilePane } from '../mobilePane';
+import { openExternal } from '../native';
 
 interface EditorProps {
   content: string;
@@ -528,7 +529,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                       [...e.currentTarget.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((h) => slug(h.textContent ?? '') === slug(id));
                     to?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     link.blur();
-                  } else window.open(link.href, '_blank', 'noopener,noreferrer');
+                  } else void openExternal(link.href);
                 }}
                 onInput={(e) => {
                   if (locked) return;

@@ -3,7 +3,9 @@
  * They work only in a browser that has the note (notes live in the browser and your own synced storage).
  */
 
-export type Panel = 'trash' | 'archive' | 'settings';
+import { HOSTED_URL, isNativeApp } from './native';
+
+export type Panel ='trash' | 'archive' | 'settings';
 export type Route = { panel: Panel | null; noteId?: string };
 
 const PANELS: readonly string[] = ['trash', 'archive', 'settings'];
@@ -17,5 +19,6 @@ export function readRoute(hash = location.hash): Route {
 
 export const hashFor = ({ panel, noteId }: Route) => (panel ? `#${panel}` : noteId ? `#note/${noteId}` : '');
 
-/** The full address of a note, to bookmark or paste. */
-export const noteLink = (noteId: string) => location.origin + location.pathname + location.search + hashFor({ panel: null, noteId });
+/** The full address of a note, to bookmark or paste (in the phone apps, on the hosted web app). */
+export const noteLink = (noteId: string) =>
+  (isNativeApp ? HOSTED_URL : location.origin + location.pathname + location.search) + hashFor({ panel: null, noteId });
