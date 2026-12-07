@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
-import { deleteHistory } from './history/versionStore';
+import { deleteHistory, rekeySealedVersions } from './history/versionStore';
 import { useStoredList } from './storage';
 import { ARCHIVE_ID, type Folder, type Note, type Tombstones } from './types';
 import { createLock, openLock, openNote, sealNote, secretOf } from './vault';
@@ -72,9 +72,15 @@ function inArchive(folders: Folder[], folderId: string | null): boolean {
 export function noteLockOf(folders: Folder[], note: Note): string | null {
   const direct = lockedFolderOf(folders, note.folderId);
   if (direct) return direct;
-  if (note.sealed && note.lockId && inArchive(folders, note.folderId) && folders.some((f) => f.id === note.lockId && f.lock)) return note.lockId;
-  return null;
+  if (!inArchive(folders, note.folderId)) return null;
+  if (note.sealed && note.lockId) return folders.some((f) => f.id === note.lockId && f.lock) ? note.lockId : null;
+  // A plain note archived from a folder that has since been locked is encrypted with it too.
+  return note.sealed || note.archivedFrom === undefined ? null : lockedFolderOf(folders, note.archivedFrom);
 }
+
+/** For a note sealed while archived: a copy of its folder's lock, so it can still be put back if that folder goes. */
+const archivedLockOf = (folders: Folder[], note: Note, lockId: string) =>
+  inArchive(folders, note.folderId) ? { archivedLock: folders.find((f) => f.id === lockId)?.lock } : {};
 
 type Patch ={ id: string; check: (note: Note) => boolean; patch: Partial<Note> };
 
@@ -91,6 +97,8 @@ export function useNotesStore(seed: () => Note[]) {
   const [deleted, setDeleted] = useState<Tombstones>(readTombstones);
   /** Keys of the locked folders whose PIN was entered this session. */
   const [keys, setKeys] = useState<ReadonlyMap<string, CryptoKey>>(() => new Map());
+  /** The lock (by its salt) each held key was made for. */
+  const keySalt = useRef(new Map<string, string>());
 
   useEffect(() => {
     localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(deleted));
@@ -208,7 +216,7 @@ export function useNotesStore(seed: () => Note[]) {
             id: note.id,
             check: (n: Note) => secretOf(n) === secret && noteLockOf(latest.current.folders, n) === lockId,
             // Sealing a plain note changes what's saved, so it's a change to sync.
-            patch: { sealed, lockId, open: true, ...(wasSealed ? {} : { changedAt: Date.now() }) },
+            patch: { sealed, lockId, open: true, ...archivedLockOf(folders, note, lockId), ...(wasSealed ? {} : { changedAt: Date.now() }) },
           }))
           .then((p) => {
             sealedSecret.current.set(note.id, secret);
@@ -236,7 +244,7 @@ export function useNotesStore(seed: () => Note[]) {
             const changed = !n.sealed;
             sealedSecret.current.delete(n.id);
             // An edit made in the moment it took to seal is lost rather than left open.
-            return { ...n, sealed: done.s, lockId, content: '', title: undefined, open: undefined, ...(changed ? { changedAt: Date.now() } : {}) };
+            return { ...n, sealed: done.s, lockId, content: '', title: undefined, open: undefined, ...archivedLockOf(currentFolders, n, lockId), ...(changed ? { changedAt: Date.now() } : {}) };
           }
           return n.lockId === lockId && n.open ? { ...n, content: '', title: undefined, open: undefined } : n;
         })
@@ -269,9 +277,59 @@ export function useNotesStore(seed: () => Note[]) {
     const lock = latest.current.folders.find((f) => f.id === folderId)?.lock;
     const key = lock && (await openLock(lock, pin));
     if (!key) return false;
+    keySalt.current.set(folderId, lock.salt);
     setKeys((prev) => new Map(prev).set(folderId, key));
     return true;
   }, []);
+
+  /**
+   * Gives an open folder a new PIN. Everything under its lock is encrypted again with the new one: its
+   * notes, the notes archived from it, and its notes in the Trash. False if the folder isn't open.
+   */
+  const changePin = useCallback(
+    async (folderId: string, pin: string) => {
+      const oldKey = latest.current.keys.get(folderId);
+      if (!oldKey || !latest.current.folders.find((f) => f.id === folderId)?.lock) return false;
+      const { lock, key } = await createLock(pin);
+      const { notes: current, folders: currentFolders } = latest.current;
+      const inside = current.filter((n) => noteLockOf(currentFolders, n) === folderId);
+      const done = await Promise.all(
+        inside.map(async (n) => {
+          const secret = n.sealed && !n.open ? await openNote(oldKey, n.sealed).catch(() => null) : { content: n.content, title: n.title };
+          return secret && { id: n.id, secret, text: secretOf(secret), sealed: await sealNote(key, secret) };
+        })
+      );
+      const byId = new Map(done.filter((d) => !!d).map((d) => [d.id, d]));
+      const withLock = currentFolders.map((f) => (f.id === folderId ? { ...f, lock } : f));
+      setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, lock } : f)));
+      keySalt.current.set(folderId, lock.salt);
+      setKeys((prev) => new Map(prev).set(folderId, key));
+      setNotesRaw((prev) =>
+        prev.map((n) => {
+          const d = byId.get(n.id);
+          // A note edited meanwhile is sealed again with the new key by the effect above.
+          if (!d || (n.open && secretOf(n) !== d.text)) return n;
+          sealedSecret.current.set(n.id, d.text);
+          return { ...n, ...d.secret, sealed: d.sealed, lockId: folderId, open: true, ...archivedLockOf(withLock, n, folderId), changedAt: Date.now() };
+        })
+      );
+      latest.current = { ...latest.current, folders: withLock };
+      await rekeySealedVersions(folderId, async (sealed) => sealNote(key, await openNote(oldKey, sealed)), lock).catch(() => undefined);
+      return true;
+    },
+    [setFolders, setNotesRaw]
+  );
+
+  // A PIN changed on another device (a new lock synced here) closes the folder: its notes now need the new PIN.
+  useEffect(() => {
+    const stale = [...keys.keys()].filter((id) => {
+      const salt = folders.find((f) => f.id === id)?.lock?.salt;
+      return salt && salt !== keySalt.current.get(id);
+    });
+    if (!stale.length) return;
+    setNotesRaw((prev) => prev.map((n) => (n.open && n.lockId && stale.includes(n.lockId) ? { ...n, content: '', title: undefined, open: undefined } : n)));
+    setKeys((prev) => new Map([...prev].filter(([id]) => !stale.includes(id))));
+  }, [folders, keys, setNotesRaw]);
 
   const lockNow = useCallback(
     async (folderId: string) => {
@@ -314,5 +372,5 @@ export function useNotesStore(seed: () => Note[]) {
     [folders, keys]
   );
 
-  return { notes, saved, folders, deleted, setNotes, setFolders, replaceAll, lockState, addLock, unlock, lockNow, removeLock };
+  return { notes, saved, folders, deleted, setNotes, setFolders, replaceAll, lockState, addLock, unlock, changePin, lockNow, removeLock };
 }

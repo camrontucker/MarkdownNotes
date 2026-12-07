@@ -49,7 +49,7 @@ interface SidebarProps {
   canLock: (folderId: string) => boolean;
   /** Whether an item may move into a folder, as far as locks go. */
   canMoveInto: (item: ItemRef, target: Target) => boolean;
-  onFolderLock: (folderId: string, action: 'set' | 'unlock' | 'lock' | 'remove') => void;
+  onFolderLock: (folderId: string, action: 'set' | 'unlock' | 'change' | 'lock' | 'remove') => void;
 }
 
 const indent = (depth: number) => ({ paddingLeft: 12 + depth * 18 });
@@ -184,6 +184,7 @@ export function Sidebar({
       lock === 'open'
         ? [
             { label: 'Lock now', icon: <Icon name="lock" />, menuOnly: true, divider: true, run: () => onFolderLock(item.id, 'lock') },
+            { label: 'Change PIN…', icon: <Icon name="pencil" />, menuOnly: true, run: () => onFolderLock(item.id, 'change') },
             { label: 'Remove PIN', icon: <Icon name="unlock" />, menuOnly: true, run: () => onFolderLock(item.id, 'remove') },
           ]
         : canLock(item.id)

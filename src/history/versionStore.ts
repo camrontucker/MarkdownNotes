@@ -93,6 +93,20 @@ async function prune(noteId: string) {
   await Promise.all(removing.map((v) => request(s.delete(v.id!))));
 }
 
+/**
+ * Encrypts again the deleted notes kept from a locked folder (see Version.sealed) after its PIN changed:
+ * `reseal` turns old sealed text into new, and `lock` replaces the copy of the folder's lock.
+ * Records that the old key can't open (an older lock) are left as they are.
+ */
+export async function rekeySealedVersions(lockId: string, reseal: (sealed: string) => Promise<string>, lock: FolderLock) {
+  const all = await request<Version[]>((await store('readonly')).getAll());
+  const redone = await Promise.all(
+    all.filter((v) => v.sealed && v.lockId === lockId).map((v) => reseal(v.sealed!).then((sealed): Version => ({ ...v, sealed, lock }), () => null))
+  );
+  const s = await store('readwrite');
+  await Promise.all(redone.filter((v) => v !== null).map((v) => request(s.put(v))));
+}
+
 /** Permanently removes every version of a note. */
 export async function deleteHistory(noteId: string) {
   const s = await store('readwrite');

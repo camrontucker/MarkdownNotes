@@ -65,7 +65,7 @@ function App() {
     return { ...route, note };
   });
   const lockToOpen = (note: Note | undefined) => (note && isLockedNote(note) ? (noteLockOf(folders, note) ?? note.lockId ?? null) : null);
-  const [pinPrompt, setPinPrompt] = useState<{ folderId: string; mode: 'set' | 'unlock' } | null>(() => {
+  const [pinPrompt, setPinPrompt] = useState<{ folderId: string; mode: 'set' | 'unlock' | 'change' } | null>(() => {
     const lockId = lockToOpen(startRoute.note);
     return lockId ? { folderId: lockId, mode: 'unlock' } : null;
   });
@@ -190,8 +190,8 @@ function App() {
     return item.type === 'note' || ![...contentsOf(item.id).folderIds].some((id) => folders.find((f) => f.id === id)?.lock);
   }
 
-  function folderLock(folderId: string, action: 'set' | 'unlock' | 'lock' | 'remove') {
-    if (action === 'set' || action === 'unlock') setPinPrompt({ folderId, mode: action });
+  function folderLock(folderId: string, action: 'set' | 'unlock' | 'change' | 'lock' | 'remove') {
+    if (action === 'set' || action === 'unlock' || action === 'change') setPinPrompt({ folderId, mode: action });
     else if (action === 'lock') void store.lockNow(folderId);
     else setPendingUnlock(folderId);
   }
@@ -535,6 +535,9 @@ function App() {
           onCancel={cancelPin}
           onSubmit={async (pin) => {
             if (pinPrompt.mode === 'set') await store.addLock(pinPrompt.folderId, pin);
+            else if (pinPrompt.mode === 'change') {
+              if (!(await store.changePin(pinPrompt.folderId, pin))) return 'Unlock the folder first.';
+            }
             else if (!(await store.unlock(pinPrompt.folderId, pin))) return 'Wrong PIN.';
             setPinPrompt(null);
             return null;
