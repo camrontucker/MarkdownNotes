@@ -347,6 +347,7 @@ function App() {
         </Suspense>
       ) : activeNote ? (
         <Editor
+          noteId={activeNote.id}
           content={activeNote.content}
           onChange={(content) => editNote(activeNote.id, content)}
           theme={settings.theme}

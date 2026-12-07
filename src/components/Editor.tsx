@@ -14,7 +14,7 @@ import { htmlToMarkdown } from '../markdownSerialize';
 import { mermaidSource, renderMermaid, type DiagramStyle } from '../mermaidRender';
 import { handleEnter } from '../previewKeys';
 import { autoFormatOnBackspace, autoFormatOnEnter, autoFormatOnInput } from '../previewAutoFormat';
-import { selectInPreview, sourceRangeOf } from '../previewSelection';
+import { selectInPreview, sourceRangeOf, type SourceRange } from '../previewSelection';
 import { useStoredBoolean, useStoredNumber } from '../storage';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
@@ -37,6 +37,8 @@ interface EditorProps {
   typeButton: React.ReactNode;
   /** Phones: opens the notes list, at the far left of the top bar. */
   menuButton?: React.ReactNode;
+  /** The open note; the editor is reused for each note, so per-note state resets when it changes. */
+  noteId?: string;
   /** Selects and scrolls to this text (case-insensitive), e.g. a search match. */
   reveal?: { text: string; n: number } | null;
 }
@@ -70,7 +72,7 @@ function blockCopyData(el: HTMLElement): CopyData {
   return { text: el.innerText.trim(), html: el.outerHTML };
 }
 
-export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, typeButton, menuButton, reveal }: EditorProps) {
+export function Editor({ content, onChange, theme, diagramStyle, settingsButton, historyButton, typeButton, menuButton, reveal, noteId }: EditorProps) {
   const [showPreview, setShowPreview] = useStoredBoolean('mdnotes.previewVisible', true);
   // The editor stays mounted while hidden: toolbar commands run through its view.
   const [showEditor, setShowEditor] = useStoredBoolean('mdnotes.editorVisible', true);
@@ -95,7 +97,23 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const returnToPreview = useRef(false);
   // Where the caret was in the preview when it last lost focus, as a source range. On a phone, tapping a
   // toolbar button can take the focus away; a command then still applies where the caret was.
-  const lastPreviewCaret = useRef<{ from: number; to: number } | null>(null);
+  const lastPreviewCaret = useRef<SourceRange | null>(null);
+  // The preview's caret as it was when a finger or the mouse last went down outside it (on a toolbar
+  // button, a menu item…), before the tap could move it: on phones the selection is put back at the start
+  // of the note, so a command would land at the top. Cleared by tapping or typing in the preview.
+  const tapCaret = useRef<SourceRange | null>(null);
+  useEffect(() => {
+    lastPreviewCaret.current = null;
+    tapCaret.current = null;
+  }, [noteId]);
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (previewRef.current?.contains(e.target as Node)) tapCaret.current = null;
+      else tapCaret.current ??= lastPreviewCaret.current;
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, []);
   // Bumped to hand the caret back to the preview even when the rendered HTML hasn't changed.
   const [returnTick, setReturnTick] = useState(0);
   /** The text and selection from before a hovered menu item was previewed. */
@@ -161,6 +179,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       if (!preview || !view || document.activeElement !== preview || previewOriginal.current) return;
       const range = sourceRangeOf(preview, view.state.doc.toString());
       if (!range) return;
+      // Remembered for toolbar commands: tapping a button on a phone can clear the selection first.
+      lastPreviewCaret.current = range;
       const line = view.state.doc.lineAt(range.to);
       setCursor({ line: line.number, column: range.to - line.from + 1, text: line.text });
       setMarks(marksInPreview(preview));
@@ -276,7 +296,11 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   function startSketch(view: EditorView) {
     const preview = previewRef.current;
     restoreFromPreview(view);
-    const range = preview && document.activeElement === preview ? sourceRangeOf(preview, view.state.doc.toString()) : previewCaret(view);
+    const tapped = takeTapCaret(view);
+    const range =
+      preview && document.activeElement === preview
+        ? (tapped ?? sourceRangeOf(preview, view.state.doc.toString()) ?? previewCaret(view, true))
+        : editorVisible ? null : (tapped ?? previewCaret(view));
     setSketching({ at: range ? range.to : view.state.selection.main.head });
   }
 
@@ -331,19 +355,21 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       return;
     }
     const preview = previewRef.current;
+    const tapped = takeTapCaret(view);
     if (preview && document.activeElement === preview) {
-      // Carry the preview selection over to the source so the command applies to it.
-      const range = sourceRangeOf(preview, view.state.doc.toString());
+      // Carry the preview selection over to the source so the command applies to it: as it was before the
+      // tap that ran the command, which on phones can move it (see tapCaret).
+      const range = tapped ?? sourceRangeOf(preview, view.state.doc.toString()) ?? previewCaret(view, true);
       view.focus();
-      if (range) view.dispatch({ selection: EditorSelection.range(range.from, range.to), scrollIntoView: true });
+      if (range) placeCaret(view, range);
       command(view);
       returnToPreview.current = true;
       return;
     }
     // The preview lost the focus to the toolbar button (phones): apply where its caret was.
-    const caret = previewCaret(view);
+    const caret = editorVisible ? null : (tapped ?? previewCaret(view));
     if (caret) {
-      view.dispatch({ selection: EditorSelection.range(caret.from, caret.to) });
+      placeCaret(view, caret);
       command(view);
       returnToPreview.current = true;
       setReturnTick((n) => n + 1);
@@ -352,12 +378,32 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     command(view);
   }
 
-  /** With only the preview showing, where its caret last was (clamped to the note), if known. */
-  function previewCaret(view: EditorView) {
-    const caret = lastPreviewCaret.current;
-    if (editorVisible || !caret) return null;
+  /**
+   * Where the preview's caret last was (clamped to the note), if known: only with the preview the one pane
+   * showing, unless `focused` (the preview has the focus, so the caret can only have been there).
+   */
+  function previewCaret(view: EditorView, focused = false) {
+    if (editorVisible && !focused) return null;
+    return clamp(view, lastPreviewCaret.current);
+  }
+
+  /** The caret from before the tap that started this command (see tapCaret), once; it's used up. */
+  function takeTapCaret(view: EditorView) {
+    const caret = tapCaret.current;
+    tapCaret.current = null;
+    return clamp(view, caret);
+  }
+
+  function clamp(view: EditorView, caret: SourceRange | null): SourceRange | null {
+    if (!caret) return null;
     const length = view.state.doc.length;
-    return { from: Math.min(caret.from, length), to: Math.min(caret.to, length) };
+    return { ...caret, from: Math.min(caret.from, length), to: Math.min(caret.to, length) };
+  }
+
+  /** Puts the editor's caret where the preview's was, starting the new paragraph it was on if need be. */
+  function placeCaret(view: EditorView, range: SourceRange) {
+    if (range.newParagraph) view.dispatch({ changes: { from: range.from, insert: '\n\n' }, selection: EditorSelection.cursor(range.from + 2) });
+    else view.dispatch({ selection: EditorSelection.range(range.from, range.to) });
   }
 
   return (
@@ -454,7 +500,9 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                 onBlur={() => {
                   if (!previewRef.current) return;
                   const view = editorRef.current?.view;
-                  lastPreviewCaret.current = view ? sourceRangeOf(previewRef.current, view.state.doc.toString()) : null;
+                  // Keep the last known caret if the selection is already gone.
+                  const range = view && sourceRangeOf(previewRef.current, view.state.doc.toString());
+                  if (range) lastPreviewCaret.current = range;
                   previewRef.current.innerHTML = html;
                   void renderMermaid(previewRef.current, theme, diagramStyle);
                 }}
@@ -487,6 +535,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   syncFromPreview();
                 }}
                 onKeyDown={(e) => {
+                  // The keys move the caret: the one from before the last tap elsewhere is out of date.
+                  tapCaret.current = null;
                   if (locked) return;
                   if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && autoFormatOnBackspace()) {
                     e.preventDefault();

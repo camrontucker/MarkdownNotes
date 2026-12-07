@@ -55,7 +55,7 @@ export function selectInPreview(preview: HTMLElement, source: string, from: numb
  * matching the selected text (or, for a bare caret, the text just before it), using how
  * often that text appears earlier in the preview to pick the same occurrence in the source.
  */
-export function sourceRangeOf(preview: HTMLElement, source: string): { from: number; to: number } | null {
+export function sourceRangeOf(preview: HTMLElement, source: string): SourceRange | null {
   const selection = getSelection();
   if (!selection?.rangeCount) return null;
   const range = selection.getRangeAt(0);
@@ -92,9 +92,24 @@ export function sourceRangeOf(preview: HTMLElement, source: string): { from: num
   rest.setStart(range.startContainer, range.startOffset);
   rest.setEnd(scope, scope.childNodes.length);
   const after = rest.toString().split('\n')[0].trimEnd().slice(0, 30);
-  if (!after) return null;
+  if (!after) {
+    // An empty paragraph (a new line started in the preview) isn't in the source, which can't hold one:
+    // it stands for a new paragraph after the end of the block before it.
+    if (!(scope instanceof HTMLParagraphElement)) return null;
+    const lead = textBefore.trimEnd().slice(-30).split('\n').pop() ?? '';
+    if (!lead) return null;
+    const at = nthIndexOf(source, lead, countOf(textBefore, lead) - 1);
+    return at === -1 ? null : { from: at + lead.length, to: at + lead.length, newParagraph: true };
+  }
   const at = nthIndexOf(source, after, countOf(textBefore, after));
   return at === -1 ? null : { from: at, to: at };
 }
 
-const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, dt, dd, summary';
+/** A range in the markdown source; `newParagraph`: the caret is on a new, empty line after `from`. */
+export interface SourceRange {
+  from: number;
+  to: number;
+  newParagraph?: boolean;
+}
+
+const BLOCKS ='p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, dt, dd, summary';
