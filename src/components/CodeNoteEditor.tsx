@@ -11,7 +11,7 @@ import type { NoteType } from '../types';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
 import { copyToClipboard, CopyButton } from './CopyButton';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { JsonTree } from './JsonTree';
 import { CsvTable } from './CsvTable';
 import { XmlTree } from './XmlTree';
@@ -89,35 +89,38 @@ interface ToolInput {
 interface Tool {
   label: string;
   title: string;
+  icon: IconName;
+  /** Short text shown next to the icon, where the icon alone wouldn't say what it does. */
+  short?: string;
   needsYaml?: boolean;
   rewrite?: (input: ToolInput) => string;
   copy?: (input: ToolInput) => string;
 }
 
 const JSON_TOOLS: Tool[] = [
-  { label: 'Format', title: 'Format with 2-space indents', rewrite: ({ value }) => JSON.stringify(value, null, 2) + '\n' },
-  { label: 'Compact', title: 'Put it all on one line', rewrite: ({ value }) => JSON.stringify(value) },
-  { label: 'Sort keys', title: 'Sort object keys A–Z, at every level', rewrite: ({ value }) => JSON.stringify(sortKeys(value), null, 2) + '\n' },
-  { label: 'Copy as YAML', title: 'Copy this JSON as YAML', needsYaml: true, copy: ({ value, yaml }) => yaml!.stringify(value) },
+  { label: 'Format', icon: 'indent', title: 'Format with 2-space indents', rewrite: ({ value }) => JSON.stringify(value, null, 2) + '\n' },
+  { label: 'Compact', icon: 'fold-line', title: 'Put it all on one line', rewrite: ({ value }) => JSON.stringify(value) },
+  { label: 'Sort keys', icon: 'sort-az', title: 'Sort object keys A–Z, at every level', rewrite: ({ value }) => JSON.stringify(sortKeys(value), null, 2) + '\n' },
+  { label: 'Copy as YAML', icon: 'copy', short: 'YAML', title: 'Copy this JSON as YAML', needsYaml: true, copy: ({ value, yaml }) => yaml!.stringify(value) },
 ];
 
 // YAML rewrites go through the parsed document, so comments are kept.
 const YAML_TOOLS: Tool[] = [
-  { label: 'Format', title: 'Tidy indents and spacing (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => yaml!.parseDocument(text).toString() },
-  { label: 'Sort keys', title: 'Sort keys A–Z, at every level (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => sortYaml(yaml!, text) },
-  { label: 'Copy as JSON', title: 'Copy this YAML as formatted JSON', copy: ({ value }) => JSON.stringify(value, null, 2) },
+  { label: 'Format', icon: 'indent', title: 'Tidy indents and spacing (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => yaml!.parseDocument(text).toString() },
+  { label: 'Sort keys', icon: 'sort-az', title: 'Sort keys A–Z, at every level (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => sortYaml(yaml!, text) },
+  { label: 'Copy as JSON', icon: 'copy', short: 'JSON', title: 'Copy this YAML as formatted JSON', copy: ({ value }) => JSON.stringify(value, null, 2) },
 ];
 
 const CSV_TOOLS: Tool[] = [
-  { label: 'Copy as JSON', title: 'Copy the rows as JSON objects, keyed by the first row', copy: ({ value }) => JSON.stringify(value, null, 2) },
-  { label: 'Copy as Markdown', title: 'Copy as a Markdown table, to paste into a note', copy: ({ rows }) => rowsToMarkdown(rows) },
+  { label: 'Copy as JSON', icon: 'copy', short: 'JSON', title: 'Copy the rows as JSON objects, keyed by the first row', copy: ({ value }) => JSON.stringify(value, null, 2) },
+  { label: 'Copy as Markdown', icon: 'copy', short: 'Markdown', title: 'Copy as a Markdown table, to paste into a note', copy: ({ rows }) => rowsToMarkdown(rows) },
 ];
 
 // XML rewrites keep comments, CDATA and the <?xml?> line.
 const XML_TOOLS: Tool[] = [
-  { label: 'Format', title: 'Indent each element on its own line', rewrite: ({ doc, text }) => formatXml(doc!, text) },
-  { label: 'Compact', title: 'Remove the indents and line breaks between elements', rewrite: ({ doc, text }) => formatXml(doc!, text, '') },
-  { label: 'Copy as JSON', title: 'Copy as JSON: attributes as "@name", text as "#text", repeated elements as lists', copy: ({ value }) => JSON.stringify(value, null, 2) },
+  { label: 'Format', icon: 'indent', title: 'Indent each element on its own line', rewrite: ({ doc, text }) => formatXml(doc!, text) },
+  { label: 'Compact', icon: 'fold-line', title: 'Remove the indents and line breaks between elements', rewrite: ({ doc, text }) => formatXml(doc!, text, '') },
+  { label: 'Copy as JSON', icon: 'copy', short: 'JSON', title: 'Copy as JSON: attributes as "@name", text as "#text", repeated elements as lists', copy: ({ value }) => JSON.stringify(value, null, 2) },
 ];
 
 const TOOLS: Partial<Record<NoteType, Tool[]>> = { json: JSON_TOOLS, yaml: YAML_TOOLS, csv: CSV_TOOLS, xml: XML_TOOLS };
@@ -289,9 +292,30 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   const status = parsed === undefined ? '' : parsed === null ? 'Empty' : valid ? `Valid ${format}` : `Invalid ${format}`;
 
   const toolButton = (tool: Tool) => (
-    <button key={tool.label} className="tool-btn text-tool" title={tool.title} disabled={!valid || (tool.needsYaml && !yaml)} onClick={() => runTool(tool)}>
-      {tool.label}
+    <button
+      key={tool.label}
+      className="tool-btn"
+      title={`${tool.label}: ${tool.title}`}
+      aria-label={tool.label}
+      disabled={!valid || (tool.needsYaml && !yaml)}
+      onClick={() => runTool(tool)}
+    >
+      <Icon name={tool.icon} />
+      {tool.short && <span className="tool-short">{tool.short}</span>}
     </button>
+  );
+  const rewriteTools = tools.filter((t) => t.rewrite);
+  const copyTools = tools.filter((t) => t.copy);
+  const view = () => editorRef.current?.view;
+  const historyTools = (
+    <div className="format-group">
+      <button className="tool-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={locked} onClick={() => view() && undo(view()!)}>
+        <Icon name="undo" />
+      </button>
+      <button className="tool-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={locked} onClick={() => view() && redo(view()!)}>
+        <Icon name="redo" />
+      </button>
+    </div>
   );
   const statusBadge = structured && (
     <span className={`json-status ${!parsed ? '' : valid ? 'ok' : 'bad'}`} title={parsed && 'error' in parsed ? parsed.error : undefined}>
@@ -328,13 +352,14 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       onLock={toggleLock}
       common={
         <>
-          {tools.slice(0, 2).map(toolButton)}
+          {historyTools}
+          {rewriteTools.map(toolButton)}
           {statusBadge}
         </>
       }
       more={
         <>
-          {tools.length > 2 && <div className="format-group">{tools.slice(2).map(toolButton)}</div>}
+          {copyTools.length > 0 && <div className="format-group">{copyTools.map(toolButton)}</div>}
           <div className="format-group">
             {typeButton}
             {historyButton}
@@ -364,10 +389,12 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       <div className="editor-toolbar">
         <div className="format-toolbar">
           {structured && (
-            <div className="format-group">
-              {tools.map(toolButton)}
-              {statusBadge}
-            </div>
+            <>
+              {historyTools}
+              {rewriteTools.length > 0 && <div className="format-group">{rewriteTools.map(toolButton)}</div>}
+              {copyTools.length > 0 && <div className="format-group">{copyTools.map(toolButton)}</div>}
+              <div className="format-group">{statusBadge}</div>
+            </>
           )}
         </div>
         <div className="toolbar-right">

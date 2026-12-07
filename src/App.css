@@ -1605,6 +1605,9 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 
 /* JSON toolbar: text buttons and a validity marker. */
 .tool-btn.text-tool { padding: 0 8px; font-size: 13px; color: var(--text); }
+/* JSON / YAML / CSV / XML tools: an icon, with a short word where the icon needs one ("YAML"). */
+.tool-btn .tool-short { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.tool-btn:has(.tool-short) { padding: 0 6px; }
 .tool-btn.text-tool:disabled { opacity: 0.45; cursor: default; }
 .json-status { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 .json-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
