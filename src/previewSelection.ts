@@ -74,10 +74,27 @@ export function sourceRangeOf(preview: HTMLElement, source: string): { from: num
     return from === -1 ? null : { from, to: from + needle.length };
   }
 
-  // Caret: anchor on the text leading up to it within the same line of rendered text.
-  const needle = textBefore.slice(-30).split('\n').pop() ?? '';
-  if (!needle) return null;
-  const at = nthIndexOf(source, needle, countOf(textBefore, needle) - 1);
-  if (at === -1) return null;
-  return { from: at + needle.length, to: at + needle.length };
+  // Caret: anchor on the text leading up to it within its own block (paragraph, list item, cell…), since
+  // the rendered text runs blocks together without the source's line breaks.
+  const start = range.startContainer;
+  const block = (start instanceof Element ? start : start.parentElement)?.closest(BLOCKS);
+  const scope = block && preview.contains(block) ? block : preview;
+  const inBlock = document.createRange();
+  inBlock.setStart(scope, 0);
+  inBlock.setEnd(range.startContainer, range.startOffset);
+  const needle = inBlock.toString().slice(-30).split('\n').pop() ?? '';
+  if (needle) {
+    const at = nthIndexOf(source, needle, countOf(textBefore, needle) - 1);
+    return at === -1 ? null : { from: at + needle.length, to: at + needle.length };
+  }
+  // At the start of a block: anchor on the text just after the caret instead.
+  const rest = document.createRange();
+  rest.setStart(range.startContainer, range.startOffset);
+  rest.setEnd(scope, scope.childNodes.length);
+  const after = rest.toString().split('\n')[0].trimEnd().slice(0, 30);
+  if (!after) return null;
+  const at = nthIndexOf(source, after, countOf(textBefore, after));
+  return at === -1 ? null : { from: at, to: at };
 }
+
+const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, dt, dd, summary';

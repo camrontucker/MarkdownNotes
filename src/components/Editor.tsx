@@ -92,6 +92,9 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const returnToPreview = useRef(false);
+  // Where the caret was in the preview when it last lost focus, as a source range. On a phone, tapping a
+  // toolbar button can take the focus away; a command then still applies where the caret was.
+  const lastPreviewCaret = useRef<{ from: number; to: number } | null>(null);
   // Bumped to hand the caret back to the preview even when the rendered HTML hasn't changed.
   const [returnTick, setReturnTick] = useState(0);
   /** The text and selection from before a hovered menu item was previewed. */
@@ -131,6 +134,9 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   // While the preview has focus it owns its DOM; re-rendering would reset the caret. It re-syncs on blur.
   useEffect(() => {
     const preview = previewRef.current;
+    // Re-rendering and handing the caret back keep the preview scrolled where it was.
+    const pane = preview?.parentElement;
+    const scrollTop = pane?.scrollTop ?? 0;
     if (preview && (document.activeElement !== preview || returnToPreview.current || previewOriginal.current)) {
       preview.innerHTML = html;
       void renderMermaid(preview, theme, diagramStyle);
@@ -140,9 +146,10 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     if (preview && view && returnToPreview.current) {
       returnToPreview.current = false;
       const { from, to } = view.state.selection.main;
-      preview.focus();
+      preview.focus({ preventScroll: true });
       selectInPreview(preview, view.state.doc.toString(), from, to);
     }
+    if (pane && pane.scrollTop !== scrollTop) pane.scrollTop = scrollTop;
   }, [html, previewVisible, theme, diagramStyle, returnTick]);
 
   // Keep the toolbar's text style in step with the caret while editing in the preview.
@@ -268,7 +275,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
   function startSketch(view: EditorView) {
     const preview = previewRef.current;
     restoreFromPreview(view);
-    const range = preview && document.activeElement === preview ? sourceRangeOf(preview, view.state.doc.toString()) : null;
+    const range = preview && document.activeElement === preview ? sourceRangeOf(preview, view.state.doc.toString()) : previewCaret(view);
     setSketching({ at: range ? range.to : view.state.selection.main.head });
   }
 
@@ -332,7 +339,24 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       returnToPreview.current = true;
       return;
     }
+    // The preview lost the focus to the toolbar button (phones): apply where its caret was.
+    const caret = previewCaret(view);
+    if (caret) {
+      view.dispatch({ selection: EditorSelection.range(caret.from, caret.to) });
+      command(view);
+      returnToPreview.current = true;
+      setReturnTick((n) => n + 1);
+      return;
+    }
     command(view);
+  }
+
+  /** With only the preview showing, where its caret last was (clamped to the note), if known. */
+  function previewCaret(view: EditorView) {
+    const caret = lastPreviewCaret.current;
+    if (editorVisible || !caret) return null;
+    const length = view.state.doc.length;
+    return { from: Math.min(caret.from, length), to: Math.min(caret.to, length) };
   }
 
   return (
@@ -428,6 +452,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                 onFocus={() => document.execCommand('defaultParagraphSeparator', false, 'p')}
                 onBlur={() => {
                   if (!previewRef.current) return;
+                  const view = editorRef.current?.view;
+                  lastPreviewCaret.current = view ? sourceRangeOf(previewRef.current, view.state.doc.toString()) : null;
                   previewRef.current.innerHTML = html;
                   void renderMermaid(previewRef.current, theme, diagramStyle);
                 }}
