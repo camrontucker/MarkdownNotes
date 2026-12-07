@@ -41,6 +41,13 @@ interface SidebarProps {
   onImport: (file: File) => void;
   footer?: ReactNode;
   onOpenTrash: () => void;
+  /** Whether a folder has a PIN lock, and if so whether it's open. */
+  lockState: (folderId: string) => 'none' | 'locked' | 'open';
+  /** Whether a folder can get a PIN (no folder above or below it has one). */
+  canLock: (folderId: string) => boolean;
+  /** Whether an item may move into a folder, as far as locks go. */
+  canMoveInto: (item: ItemRef, target: Target) => boolean;
+  onFolderLock: (folderId: string, action: 'set' | 'unlock' | 'lock' | 'remove') => void;
 }
 
 const indent = (depth: number) => ({ paddingLeft: 12 + depth * 18 });
@@ -71,6 +78,10 @@ export function Sidebar({
   onImport,
   footer,
   onOpenTrash,
+  lockState,
+  canLock,
+  canMoveInto,
+  onFolderLock,
 }: SidebarProps) {
   const mobile = useMediaQuery(MOBILE_QUERY);
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
@@ -153,17 +164,32 @@ export function Sidebar({
     if (item.type === 'note') {
       return [rename, { label: 'Delete note', icon: '×', danger: true, run: () => onDelete(item) }];
     }
+    const lock = lockState(item.id);
+    if (lock === 'locked') {
+      return [{ label: 'Unlock…', icon: <Icon name="unlock" />, menuOnly: true, run: () => onFolderLock(item.id, 'unlock') }, rename];
+    }
+    const lockActions: RowAction[] =
+      lock === 'open'
+        ? [
+            { label: 'Lock now', icon: <Icon name="lock" />, menuOnly: true, divider: true, run: () => onFolderLock(item.id, 'lock') },
+            { label: 'Remove PIN', icon: <Icon name="unlock" />, menuOnly: true, run: () => onFolderLock(item.id, 'remove') },
+          ]
+        : canLock(item.id)
+          ? [{ label: 'Lock with PIN…', icon: <Icon name="lock" />, menuOnly: true, divider: true, run: () => onFolderLock(item.id, 'set') }]
+          : [];
     return [
       rename,
       { label: 'New folder', icon: <Icon name="folder" />, run: () => createFolderIn(item.id) },
       { label: 'New note', icon: '+', run: () => createNoteIn(item.id) },
       ...otherKinds(item.id),
-      { label: 'Delete folder', icon: '×', danger: true, run: () => onDelete(item) },
+      ...lockActions,
+      { label: 'Delete folder', icon: '×', danger: true, divider: lockActions.length > 0, run: () => onDelete(item) },
     ];
   }
 
   function canDrop(target: Target): boolean {
-    return dragging?.type !== 'folder' || !wouldCreateCycle(folders, dragging.id, target);
+    if (!dragging) return false;
+    return (dragging.type !== 'folder' || !wouldCreateCycle(folders, dragging.id, target)) && canMoveInto(dragging, target);
   }
 
   function endDrag() {
@@ -339,18 +365,21 @@ export function Sidebar({
 
   function renderFolder(folder: Folder, depth: number) {
     const item: ItemRef = { type: 'folder', id: folder.id };
-    const open = !closed.has(folder.id);
+    const lock = lockState(folder.id);
+    // A locked folder shows closed; clicking it asks for the PIN.
+    const open = lock !== 'locked' && !closed.has(folder.id);
     return (
       <div key={folder.id} className={`folder-group ${dropClass(folder.id)}`} {...dropZone(folder.id)}>
         <div
-          className={`folder-header ${dragging?.id === folder.id ? 'dragging' : ''} ${besideClass(folder.id)}`}
+          className={`folder-header ${lock === 'locked' ? 'locked' : ''} ${dragging?.id === folder.id ? 'dragging' : ''} ${besideClass(folder.id)}`}
           style={indent(depth)}
-          onClick={() => toggleFolder(folder.id)}
+          title={lock === 'locked' ? 'Locked: click to enter the PIN' : undefined}
+          onClick={() => (lock === 'locked' ? onFolderLock(folder.id, 'unlock') : toggleFolder(folder.id))}
           {...itemProps(item)}
           {...rowDrop(item, folder.parentId, open)}
         >
           <span className="folder-icon">
-            <Icon name={open ? 'folder-open' : 'folder'} />
+            <Icon name={lock === 'locked' ? 'lock' : open ? 'folder-open' : 'folder'} />
           </span>
           {renaming?.id === folder.id ? (
             renderRenameInput(item)
@@ -363,6 +392,11 @@ export function Sidebar({
               }}
             >
               {folder.name}
+            </span>
+          )}
+          {lock === 'open' && (
+            <span className="folder-lock-mark" title="Locked folder, open until it locks again">
+              <Icon name="unlock" />
             </span>
           )}
           <span className={`folder-disclosure ${open ? '' : 'closed'}`}>

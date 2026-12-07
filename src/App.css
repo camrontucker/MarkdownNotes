@@ -944,6 +944,21 @@ body.resizing {
 .dialog-actions button:hover { background: var(--bg-hover); }
 .dialog-actions button.danger { border-color: var(--danger); background: var(--danger); color: #fff; }
 .dialog-actions button.danger:hover { filter: brightness(0.92); }
+.dialog-actions button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.dialog-actions button.primary:hover { filter: brightness(0.92); }
+.dialog-actions button:disabled { opacity: 0.6; cursor: default; }
+
+/* Folder PIN */
+.pin-field { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; font-size: 13px; color: var(--text-muted); }
+.pin-input {
+  width: 9em; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 18px; letter-spacing: 0.3em;
+}
+.pin-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pin-error { margin: 10px 0 0; color: var(--danger); font-size: 13px; }
+.folder-lock-mark { display: inline-flex; color: var(--text-muted); }
+.folder-lock-mark .icon { width: 12px; height: 12px; }
+.folder-header.locked .folder-name { color: var(--text-muted); }
 
 .editor-pane[hidden] {
   display: none;

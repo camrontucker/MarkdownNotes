@@ -14,6 +14,29 @@ export interface Note {
   order?: number;
   /** Last change of any kind (content, name, position); newest wins when syncing. */
   changedAt?: number;
+  /**
+   * In a locked folder: the note's text and name, encrypted with that folder's PIN (see vault.ts).
+   * Saved and synced copies then have no `content` or `title`.
+   */
+  sealed?: string;
+  /** The locked folder whose PIN `sealed` needs. */
+  lockId?: string;
+  /** In memory only: `content` and `title` hold the opened text of `sealed`. */
+  open?: boolean;
+  /** Set while archived (in the Archive folder): the folder it was in, to go back to. */
+  archivedFrom?: string | null;
+  archivedAt?: number;
+}
+
+/** The Archive's folder id; it's kept out of the notes list and shown from the Trash instead. */
+export const ARCHIVE_ID = 'archive';
+
+/** A folder's PIN lock; the PIN itself isn't stored. */
+export interface FolderLock {
+  salt: string;
+  iterations: number;
+  /** A known value sealed with the PIN's key, to tell a wrong PIN. */
+  check: string;
 }
 
 export interface Folder {
@@ -23,6 +46,10 @@ export interface Folder {
   createdAt: number;
   order?: number;
   changedAt?: number;
+  /** Set when the folder is locked with a PIN; its notes, and those of its subfolders, are encrypted. */
+  lock?: FolderLock;
+  archivedFrom?: string | null;
+  archivedAt?: number;
 }
 
 /** When each deleted note or folder id was deleted, so deletions sync too. */

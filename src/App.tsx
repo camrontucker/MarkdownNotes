@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { downloadBackup, mergeById, readBackup } from './backup';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { Editor } from './components/Editor';
@@ -14,11 +14,12 @@ import { NoteTypeButton } from './components/NoteTypeButton';
 import { SketchNoteEditor } from './components/SketchNoteEditor';
 import { useStoredList, useStoredNumber } from './storage';
 import { useSync } from './useSync';
-import { useNotesStore } from './useNotesStore';
+import { isLockedNote, lockedFolderOf, useNotesStore } from './useNotesStore';
+import { PinDialog } from './components/PinDialog';
 import { useVersionCapture } from './history/useVersionCapture';
 import { HistoryButton } from './components/HistoryPanel';
 import { Icon } from './components/Icon';
-import type { BinnedFolder, Folder, ItemRef, Note, NoteType } from './types';
+import { ARCHIVE_ID, type BinnedFolder, type Folder, type ItemRef, type Note, type NoteType } from './types';
 import { useSettings } from './useSettings';
 import { showPreviewPane } from './mobilePane';
 import './App.css';
@@ -42,6 +43,24 @@ function patchById<T extends { id: string }>(list: T[], id: string, patch: Parti
 function App() {
   const store = useNotesStore(() => [newNote(null)]);
   const { notes, folders, setNotes, setFolders } = store;
+  /** Notes whose text can be shown: all but those in locked folders whose PIN hasn't been entered. */
+  const visibleNotes = useMemo(() => notes.filter((n) => !isLockedNote(n)), [notes]);
+  /** The Archive folder and everything in it. */
+  const archivedFolderIds = useMemo(() => {
+    const ids = new Set([ARCHIVE_ID]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const f of folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) grew = ids.add(f.id) && true;
+    }
+    return ids;
+  }, [folders]);
+  // The notes list leaves out the Archive (it's opened from the Trash).
+  const listFolders = useMemo(() => folders.filter((f) => !archivedFolderIds.has(f.id)), [folders, archivedFolderIds]);
+  const listNotes = useMemo(() => visibleNotes.filter((n) => !n.folderId || !archivedFolderIds.has(n.folderId)), [visibleNotes, archivedFolderIds]);
+  const [pinPrompt, setPinPrompt] = useState<{ folderId: string; mode: 'set' | 'unlock' } | null>(null);
+  const cancelPin = useCallback(() => setPinPrompt(null), []);
+  const [pendingUnlock, setPendingUnlock] = useState<string | null>(null);
+  const cancelRemoveLock = useCallback(() => setPendingUnlock(null), []);
   const [trashOpen, setTrashOpen] = useState(false);
   /** Deleted folders, so they can be restored from the Trash (deleted notes live in version history). */
   const [binFolders, setBinFolders] = useStoredList<BinnedFolder>('mdnotes.binFolders.v1', {});
@@ -49,9 +68,10 @@ function App() {
  makes each request new. */
   const [reveal, setReveal] = useState<{ text: string; n: number } | null>(null);
   const closeTrash = useCallback(() => setTrashOpen(false), []);
-  const sync = useSync(store);
-  useVersionCapture(notes);
-  const [activeId, setActiveId] = useState<string | null>(() => notes[0]?.id ?? null);
+  // Sync gets the notes as saved: those in locked folders only as their sealed text.
+  const sync = useSync({ ...store, notes: store.saved });
+  useVersionCapture(notes, (n) => !!n.sealed || !!lockedFolderOf(folders, n.folderId));
+  const [activeId, setActiveId] = useState<string | null>(() => notes.find((n) => !isLockedNote(n))?.id ?? null);
   const mobile = useMediaQuery(MOBILE_QUERY);
   // Phones start with the notes list folded away, leaving the screen to the note.
   const [collapsed, setCollapsed] = useState(isMobileScreen);
@@ -88,22 +108,53 @@ function App() {
     };
   }
 
-  const activeNote = notes.find((n) => n.id === activeId);
+  const activeNote = visibleNotes.find((n) => n.id === activeId);
+
+  /** Locks don't nest: a folder can have a PIN only if no folder above or below it has one. */
+  function canLock(folderId: string) {
+    const folder = folders.find((f) => f.id === folderId);
+    if (!folder || folder.lock || lockedFolderOf(folders, folder.parentId)) return false;
+    return ![...contentsOf(folderId).folderIds].some((id) => folders.find((f) => f.id === id)?.lock);
+  }
+
+  function canMoveInto(item: ItemRef, target: string | null) {
+    const lockId = lockedFolderOf(folders, target);
+    if (!lockId) return true;
+    if (store.lockState(lockId) === 'locked') return false;
+    // A folder with a lock of its own (or a locked folder inside) can't go inside another locked folder.
+    return item.type === 'note' || ![...contentsOf(item.id).folderIds].some((id) => folders.find((f) => f.id === id)?.lock);
+  }
+
+  function folderLock(folderId: string, action: 'set' | 'unlock' | 'lock' | 'remove') {
+    if (action === 'set' || action === 'unlock') setPinPrompt({ folderId, mode: action });
+    else if (action === 'lock') void store.lockNow(folderId);
+    else setPendingUnlock(folderId);
+  }
 
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
       const note = notes.find((n) => n.id === item.id);
-      return { message: `Delete "${note ? noteTitle(note) : ''}"?`, detail: 'It moves to the Trash (in the … menu), where you can restore it.', confirmLabel: 'Delete note', hasContents: false };
+      const locked = note && (note.sealed || lockedFolderOf(folders, note.folderId));
+      return {
+        message: `Delete "${note ? noteTitle(note) : ''}"?`,
+        detail: locked ? "It's in a locked folder, so it can't be restored from the Trash." : 'It moves to the Trash (in the … menu), where you can restore it.',
+        confirmLabel: 'Delete note',
+        hasContents: false,
+      };
     }
     const name = folders.find((f) => f.id === item.id)?.name ?? '';
     const { folderIds, noteIds } = contentsOf(item.id);
     const hasContents = folderIds.size > 1 || noteIds.size > 0;
+    const locked = [...noteIds].some((id) => {
+      const note = notes.find((n) => n.id === id);
+      return note && (note.sealed || lockedFolderOf(folders, note.folderId));
+    });
     return {
       message: `Delete folder "${name}"?`,
       detail: !hasContents
         ? 'The folder is empty. It goes to the Trash.'
         : deleteContents
-          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. You can restore it all from the Trash.`
+          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. You can restore ${locked ? 'the folders from the Trash, but not the notes of a locked folder' : 'it all from the Trash'}.`
           : 'Its notes and folders will move up a level; they are not deleted. The folder goes to the Trash.',
       confirmLabel: 'Delete folder',
       hasContents,
@@ -216,6 +267,33 @@ function App() {
     setNotes((prev) => prev.map((n) => (n.folderId === item.id ? { ...n, folderId: parentId } : n)));
   }
 
+  /** Moves a note or folder (with everything in it) into the Archive, remembering where it was. */
+  function archive(item: ItemRef) {
+    const order = firstOrder();
+    const archived = { archivedFrom: null as string | null, archivedAt: -order, order };
+    setFolders((prev) => {
+      const withArchive = prev.some((f) => f.id === ARCHIVE_ID) ? prev : [...prev, { id: ARCHIVE_ID, name: 'Archive', parentId: null, createdAt: -order }];
+      if (item.type === 'note') return withArchive;
+      return withArchive.map((f) => (f.id === item.id ? { ...f, ...archived, archivedFrom: f.parentId, parentId: ARCHIVE_ID } : f));
+    });
+    if (item.type === 'note') setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...archived, archivedFrom: n.folderId, folderId: ARCHIVE_ID } : n)));
+    const gone = item.type === 'note' ? new Set([item.id]) : contentsOf(item.id).noteIds;
+    if (activeId && gone.has(activeId)) setActiveId(listNotes.find((n) => !gone.has(n.id))?.id ?? null);
+  }
+
+  /** Puts an archived item back where it was (or at the top level if that folder is gone or archived). */
+  function unarchive(item: ItemRef) {
+    const back = (from: string | null | undefined) => (from && folders.some((f) => f.id === from) && !archivedFolderIds.has(from) ? from : null);
+    const cleared = { archivedFrom: undefined, archivedAt: undefined, order: firstOrder() };
+    if (item.type === 'note') setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...cleared, folderId: back(n.archivedFrom) } : n)));
+    else setFolders((prev) => prev.map((f) => (f.id === item.id ? { ...f, ...cleared, parentId: back(f.archivedFrom) } : f)));
+  }
+
+  /** Archiving a note out of a locked folder would decrypt it, so only whole locked folders can be archived. */
+  const canArchive = (item: ItemRef) =>
+    !archivedFolderIds.has(item.type === 'folder' ? (folders.find((f) => f.id === item.id)?.parentId ?? '') : (notes.find((n) => n.id === item.id)?.folderId ?? '')) &&
+    (item.type === 'folder' ? !lockedFolderOf(folders, folders.find((f) => f.id === item.id)?.parentId ?? null) : !lockedFolderOf(folders, notes.find((n) => n.id === item.id)?.folderId ?? null));
+
   const prompt = pendingDelete && deletePrompt(pendingDelete);
 
   // Phones: no side rail; the notes list opens from this button, at the far left of the note's top bar.
@@ -229,8 +307,12 @@ function App() {
     <div className="app">
       <SyncBanner sync={sync} />
       {(!mobile || !collapsed) && <Sidebar
-        notes={notes}
-        folders={folders}
+        notes={listNotes}
+        lockState={store.lockState}
+        canLock={canLock}
+        canMoveInto={canMoveInto}
+        onFolderLock={folderLock}
+        folders={listFolders}
         activeId={activeId}
         width={sidebarWidth}
         collapsed={collapsed}
@@ -246,7 +328,7 @@ function App() {
         onRename={rename}
         onMove={move}
         onDelete={setPendingDelete}
-        onExport={() => downloadBackup(notes, folders)}
+        onExport={() => downloadBackup(store.saved, folders)}
         onImport={startImport}
         onOpenTrash={() => setTrashOpen(true)}
         footer={mobile && <div className="sidebar-settings"><SettingsButton settings={settings} sync={sync} /></div>}
@@ -255,7 +337,14 @@ function App() {
         <TrashPanel
           deleted={store.deleted}
           notes={notes}
+          folders={folders}
           binFolders={binFolders}
+          lockState={store.lockState}
+          onUnarchive={unarchive}
+          onDeleteArchived={(item) => {
+            setTrashOpen(false);
+            setPendingDelete(item);
+          }}
           onClose={closeTrash}
           onRestoreFolder={(entry, restoredNotes) => {
             const [top, ...below] = entry.folders;
@@ -285,6 +374,31 @@ function App() {
           }}
         />
       )}
+      {pinPrompt && (
+        <PinDialog
+          mode={pinPrompt.mode}
+          folderName={folders.find((f) => f.id === pinPrompt.folderId)?.name ?? ''}
+          onCancel={cancelPin}
+          onSubmit={async (pin) => {
+            if (pinPrompt.mode === 'set') await store.addLock(pinPrompt.folderId, pin);
+            else if (!(await store.unlock(pinPrompt.folderId, pin))) return 'Wrong PIN.';
+            setPinPrompt(null);
+            return null;
+          }}
+        />
+      )}
+      {pendingUnlock && (
+        <ConfirmDialog
+          message={`Remove the PIN from "${folders.find((f) => f.id === pendingUnlock)?.name ?? ''}"?`}
+          detail="Its notes are no longer encrypted, and anyone using this browser can open them."
+          confirmLabel="Remove PIN"
+          onConfirm={() => {
+            store.removeLock(pendingUnlock);
+            setPendingUnlock(null);
+          }}
+          onCancel={cancelRemoveLock}
+        />
+      )}
       {pendingImport && (
         <ConfirmDialog
           {...importPrompt(pendingImport)}
@@ -299,8 +413,20 @@ function App() {
       {pendingDelete && prompt && (
         <ConfirmDialog
           message={prompt.message}
-          detail={prompt.detail}
+          detail={canArchive(pendingDelete) ? `${prompt.detail} Or archive it to put it away without deleting it (it's kept in Trash › Archive).` : prompt.detail}
           confirmLabel={prompt.confirmLabel}
+          alternative={
+            canArchive(pendingDelete)
+              ? {
+                  label: 'Archive',
+                  onClick: () => {
+                    archive(pendingDelete);
+                    setPendingDelete(null);
+                    setDeleteContents(false);
+                  },
+                }
+              : undefined
+          }
           onConfirm={() => {
             remove(pendingDelete, prompt.hasContents && deleteContents);
             setPendingDelete(null);

@@ -12,13 +12,18 @@ const MIN_GAP_MS = 5 * 60_000;
  * - the content a note had before its first change this session, so there's always a way back;
  * - then a checkpoint after each pause in editing, at most every few minutes.
  */
-export function useVersionCapture(notes: Note[]) {
+export function useVersionCapture(notes: Note[], isPrivate: (note: Note) => boolean) {
   const previous = useRef(new Map(notes.map((n) => [n.id, n])));
   /** Notes whose pre-edit content was already recorded this session. */
   const based = useRef(new Set<string>());
   /** Last saved version per note: when, and what. */
   const saved = useRef(new Map<string, { at: number; content: string }>());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  /** The latest isPrivate, for checkpoints due after a folder was locked. */
+  const privateNow = useRef(isPrivate);
+  useEffect(() => {
+    privateNow.current = isPrivate;
+  });
 
   useEffect(() => {
     const before = previous.current;
@@ -26,8 +31,9 @@ export function useVersionCapture(notes: Note[]) {
 
     // A deleted note's last content is kept, so it can be restored from Recently deleted.
     const present = new Set(notes.map((n) => n.id));
+    // Notes in locked folders aren't recorded: history is kept in plain text.
     for (const [id, old] of before) {
-      if (!present.has(id)) {
+      if (!present.has(id) && !isPrivate(old)) {
         const kind = old.type && old.type !== 'markdown' ? { noteType: old.type, title: old.title } : {};
         void addVersion(id, old.content, undefined, { deletedFrom: { folderId: old.folderId }, ...kind });
       }
@@ -35,7 +41,7 @@ export function useVersionCapture(notes: Note[]) {
 
     for (const note of notes) {
       const old = before.get(note.id);
-      if (!old || old.content === note.content) continue;
+      if (!old || old.content === note.content || isPrivate(note) || isPrivate(old)) continue;
 
       if (!based.current.has(note.id)) {
         based.current.add(note.id);
@@ -48,10 +54,12 @@ export function useVersionCapture(notes: Note[]) {
         setTimeout(() => {
           timers.current.delete(note.id);
           const current = previous.current.get(note.id);
-          if (current) void checkpoint(note.id, current.content);
+          if (current && !privateNow.current(current)) void checkpoint(note.id, current.content);
         }, IDLE_MS)
       );
     }
+    // isPrivate follows the folders, which change along with the notes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
 
   // Clear pending timers when the app unmounts.

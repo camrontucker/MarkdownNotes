@@ -9,15 +9,20 @@ function readList<T>(key: string, defaults: Partial<T>): T[] {
   }
 }
 
-/** A list persisted to localStorage; `defaults` fills fields missing from older saved data. */
-export function useStoredList<T>(key: string, defaults: Partial<T>, seed: () => T[] = () => []) {
+/**
+ * A list persisted to localStorage; `defaults` fills fields missing from older saved data.
+ * `toSaved` turns the list into what's saved, when that differs from what's kept in memory.
+ */
+export function useStoredList<T>(key: string, defaults: Partial<T>, seed: () => T[] = () => [], toSaved: (items: T[]) => T[] = (items) => items) {
   const [items, setItems] = useState<T[]>(() => {
     const stored = readList(key, defaults);
     return stored.length > 0 ? stored : seed();
   });
 
   useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(items));
+    localStorage.setItem(key, JSON.stringify(toSaved(items)));
+    // toSaved is fixed for a list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, items]);
 
   return [items, setItems] as const;
