@@ -4,6 +4,7 @@ import { ContextMenu, type MenuAction } from './ContextMenu';
 import { copyToClipboard } from './CopyButton';
 import { Icon } from './Icon';
 import { InlineEdit } from './InlineEdit';
+import { ParseError } from './ParseError';
 
 /** Levels open when a note is first shown; deeper ones start folded. */
 const OPEN_DEPTH = 3;
@@ -22,11 +23,13 @@ const sameField = (a: Editing['field'], b: Editing['field']) =>
  * With `onEdit` it can be edited: click a tag, attribute or text to change it, and use a row's ⋯ menu
  * (or right-click) to add elements and attributes, insert, duplicate or delete.
  */
-export function XmlTree({ parsed, onEdit, onStart }: {
+export function XmlTree({ parsed, onEdit, onStart, onEditText }: {
   parsed: XmlParsed;
   onEdit?: (op: XmlOp) => XmlEditResult | null;
   /** Fills an empty note with a root element. */
   onStart?: () => void;
+  /** Opens the hidden editor at an error. */
+  onEditText?: () => void;
 }) {
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [allOpen, setAllOpen] = useState<boolean | null>(null);
@@ -47,14 +50,7 @@ export function XmlTree({ parsed, onEdit, onStart }: {
       </div>
     );
   }
-  if ('error' in parsed) {
-    return (
-      <div className="json-error">
-        <strong>Not valid XML</strong>
-        <span>{parsed.error}</span>
-      </div>
-    );
-  }
+  if ('error' in parsed) return <ParseError format="XML" error={parsed.error} onEditText={onEditText} />;
 
   const isOpen = (key: string, depth: number) => {
     const base = allOpen ?? depth < OPEN_DEPTH;

@@ -5,6 +5,7 @@ import { ContextMenu, type MenuAction } from './ContextMenu';
 import { copyToClipboard } from './CopyButton';
 import { Icon } from './Icon';
 import { InlineEdit } from './InlineEdit';
+import { ParseError } from './ParseError';
 
 /** Levels open when a note is first shown; deeper ones start folded. */
 const OPEN_DEPTH = 2;
@@ -69,7 +70,7 @@ type Editing = { path: string; field: 'key' | 'value' };
  * row's ⋯ menu (or right-click) to add, insert, duplicate, delete or change the type.
  * `format` names the kind in the empty and error messages.
  */
-export function JsonTree({ parsed, format, onEdit }: { parsed: Parsed; format: string; onEdit?: (op: TreeOp) => void }) {
+export function JsonTree({ parsed, format, onEdit, onEditText }: { parsed: Parsed; format: string; onEdit?: (op: TreeOp) => void; onEditText?: () => void }) {
   // Paths toggled away from their default (open down to OPEN_DEPTH, folded below).
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [allOpen, setAllOpen] = useState<boolean | null>(null);
@@ -90,14 +91,7 @@ export function JsonTree({ parsed, format, onEdit }: { parsed: Parsed; format: s
       </div>
     );
   }
-  if ('error' in parsed) {
-    return (
-      <div className="json-error">
-        <strong>Not valid {format}</strong>
-        <span>{parsed.error}</span>
-      </div>
-    );
-  }
+  if ('error' in parsed) return <ParseError format={format} error={parsed.error} onEditText={onEditText} />;
 
   const isOpen = (path: string, depth: number) => {
     const base = allOpen ?? depth < OPEN_DEPTH;

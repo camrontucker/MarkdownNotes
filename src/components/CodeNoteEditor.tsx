@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { yaml as yamlLanguage } from '@codemirror/lang-yaml';
-import { linter, type Diagnostic } from '@codemirror/lint';
+import { forEachDiagnostic, linter, type Diagnostic } from '@codemirror/lint';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useStoredBoolean, useStoredNumber } from '../storage';
@@ -268,6 +268,25 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
     }
   }
 
+  /** Shows the hidden editor with the cursor on the first error it marks, so it can be fixed. */
+  function editText() {
+    if (mobile) setMobilePane('editor');
+    else setShowEditor(true);
+    // Once the pane is showing.
+    setTimeout(() => {
+      const view = editorRef.current?.view;
+      if (!view) return;
+      let at: number | null = null;
+      forEachDiagnostic(view.state, (d, from) => {
+        if (at === null && d.severity === 'error') at = from;
+      });
+      if (at !== null) view.dispatch({ selection: EditorSelection.cursor(at), effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      view.focus();
+    }, 0);
+  }
+  /** Offered in the view's error message while the editor is hidden. */
+  const onEditText = editorVisible || locked ? undefined : editText;
+
   /** Ctrl+Z / Ctrl+Y in the tree view undo and redo through the editor. */
   function previewKeys(e: React.KeyboardEvent) {
     const view = editorRef.current?.view;
@@ -440,6 +459,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                   onEdit={locked ? undefined : (rows) => rewrite(rowsToCsv(rows, csv && 'delimiter' in csv ? csv.delimiter : ','))}
                   onUndo={() => editorRef.current?.view && undo(editorRef.current.view)}
                   onRedo={() => editorRef.current?.view && redo(editorRef.current.view)}
+                  onEditText={onEditText}
                 />
               ) : type === 'xml' ? (
                 <XmlTree
@@ -450,9 +470,10 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
                     return result;
                   }}
                   onStart={locked ? undefined : () => rewrite('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n</root>\n')}
+                  onEditText={onEditText}
                 />
               ) : (
-                parsed !== undefined && <JsonTree parsed={parsed} format={format!} onEdit={locked ? undefined : editTree} />
+                parsed !== undefined && <JsonTree parsed={parsed} format={format!} onEdit={locked ? undefined : editTree} onEditText={onEditText} />
               )}
             </div>
           </>

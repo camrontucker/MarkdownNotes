@@ -3,6 +3,7 @@ import type { CsvData } from '../csv';
 import { useStoredBoolean } from '../storage';
 import { ContextMenu, type MenuAction } from './ContextMenu';
 import { Icon } from './Icon';
+import { ParseError } from './ParseError';
 
 /** Rows drawn at once; filtering narrows a larger table down. */
 const MAX_ROWS = 1000;
@@ -31,6 +32,8 @@ interface CsvTableProps {
   /** Undo / redo the note's last change (the editor's history), for Ctrl+Z in the table. */
   onUndo: () => void;
   onRedo: () => void;
+  /** Opens the hidden editor at an error. */
+  onEditText?: () => void;
 }
 
 /**
@@ -38,7 +41,7 @@ interface CsvTableProps {
  * and use the row and column menus, or right-click, to insert or delete. Column headings sort the view;
  * the filter narrows it. Sorting and filtering only change what's shown, never the note.
  */
-export function CsvTable({ data, onEdit: edit, onUndo, onRedo }: CsvTableProps) {
+export function CsvTable({ data, onEdit: edit, onUndo, onRedo, onEditText }: CsvTableProps) {
   // Read only: sorting and filtering still work; nothing changes the note.
   const readOnly = !edit;
   const onEdit = (rows: string[][]) => edit?.(rows);
@@ -78,14 +81,7 @@ export function CsvTable({ data, onEdit: edit, onUndo, onRedo }: CsvTableProps) 
     inputRef.current?.select();
   }, [editing?.r, editing?.c]);
 
-  if (data && 'error' in data) {
-    return (
-      <div className="json-error">
-        <strong>Not valid CSV</strong>
-        <span>{data.error}</span>
-      </div>
-    );
-  }
+  if (data && 'error' in data) return <ParseError format="CSV" error={data.error} onEditText={onEditText} />;
   if (!data || rows.length === 0) {
     return (
       <div className="json-empty csv-start">

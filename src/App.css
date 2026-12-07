@@ -1654,6 +1654,8 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 .json-empty { padding: 16px; color: var(--text-muted); }
 .json-error { display: flex; flex-direction: column; gap: 4px; margin: 16px; padding: 12px 14px; border-left: 3px solid var(--danger); background: var(--bg-hover); border-radius: 4px; font-size: 13px; }
 .json-error strong { color: var(--danger); }
+.json-error-edit { align-self: flex-start; margin-top: 4px; padding: 0; border: none; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.json-error-edit:hover { text-decoration: none; }
 @media (max-width: 700px) {
   /* Room for the JSON tools on phones: the validity marker shows as its dot only. */
   .json-status { font-size: 0; gap: 0; }
