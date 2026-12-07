@@ -98,6 +98,8 @@ const marked = new Marked({
   extensions: [blockDirective, inlineDirective, mention],
   // Task checkboxes stay enabled so they can be toggled in the editable preview.
   renderer: {
+    // A kept empty line (see markdownSerialize): an empty paragraph, ready to type in.
+    paragraph: ({ raw }) => (raw.trim() === '&nbsp;' ? '<p><br></p>\n' : false),
     checkbox: ({ checked }) => `<input type="checkbox"${checked ? ' checked' : ''}>`,
     // Mermaid diagrams are drawn after rendering (see mermaidRender); until then the source shows as code.
     // The source is URI-encoded: the sanitizer drops attributes containing "-->", a common mermaid arrow.

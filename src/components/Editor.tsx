@@ -402,7 +402,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
 
   /** Puts the editor's caret where the preview's was, starting the new paragraph it was on if need be. */
   function placeCaret(view: EditorView, range: SourceRange) {
-    if (range.newParagraph) view.dispatch({ changes: { from: range.from, insert: '\n\n' }, selection: EditorSelection.cursor(range.from + 2) });
+    if (range.blankLine) view.dispatch({ changes: { from: range.from, to: range.to }, selection: EditorSelection.cursor(range.from) });
+    else if (range.newParagraph) view.dispatch({ changes: { from: range.from, insert: '\n\n' }, selection: EditorSelection.cursor(range.from + 2) });
     else view.dispatch({ selection: EditorSelection.range(range.from, range.to) });
   }
 

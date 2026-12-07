@@ -93,9 +93,17 @@ export function sourceRangeOf(preview: HTMLElement, source: string): SourceRange
   rest.setEnd(scope, scope.childNodes.length);
   const after = rest.toString().split('\n')[0].trimEnd().slice(0, 30);
   if (!after) {
-    // An empty paragraph (a new line started in the preview) isn't in the source, which can't hold one:
-    // it stands for a new paragraph after the end of the block before it.
     if (!(scope instanceof HTMLParagraphElement)) return null;
+    // An empty line is kept in the source as a paragraph of `&nbsp;` (see markdownSerialize): the nth
+    // empty paragraph is the nth such line. The command replaces it.
+    const empties = [...preview.querySelectorAll('p')].filter((p) => !p.textContent?.replace(/[\s ​]/g, '') && !p.querySelector(':not(br)'));
+    const blanks = [...source.matchAll(/^[ \t>]*(&nbsp;)[ \t]*$/gm)];
+    const blank = empties.length === blanks.length ? blanks[empties.indexOf(scope)] : undefined;
+    if (blank) {
+      const from = blank.index! + blank[0].indexOf('&nbsp;');
+      return { from, to: from + '&nbsp;'.length, blankLine: true };
+    }
+    // Not saved yet: a new paragraph after the end of the block before it.
     // Anchor on the end of the last block with text before it (lines started in the preview have no
     // line breaks between them in the rendered text, so the text just before the caret can't be used).
     const previous = [...preview.querySelectorAll<HTMLElement>(BLOCKS)]
@@ -121,11 +129,15 @@ export function sourceRangeOf(preview: HTMLElement, source: string): SourceRange
   return at === -1 ? null : { from: at, to: at };
 }
 
-/** A range in the markdown source; `newParagraph`: the caret is on a new, empty line after `from`. */
+/**
+ * A range in the markdown source. `newParagraph`: the caret is on a new, empty line after `from`.
+ * `blankLine`: the range is a kept empty line's `&nbsp;`, which goes when something is put there.
+ */
 export interface SourceRange {
   from: number;
   to: number;
   newParagraph?: boolean;
+  blankLine?: boolean;
 }
 
 const BLOCKS ='p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, dt, dd, summary';

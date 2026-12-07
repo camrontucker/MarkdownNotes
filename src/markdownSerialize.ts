@@ -2,6 +2,15 @@ import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 
 // Matches the markdown the toolbar writes, so toolbar-made notes round-trip unchanged.
+/**
+ * An empty line made in the preview (an empty paragraph) is kept as a paragraph of just `&nbsp;`, since
+ * markdown has no empty paragraphs; markdownRender shows it as an empty line again.
+ */
+export const BLANK_LINE = '&nbsp;';
+const blankLine = `\n\n${BLANK_LINE}\n\n`;
+const isEmptyParagraph = (node: HTMLElement) =>
+  node.nodeName === 'P' && !node.textContent?.replace(/[\s ​]/g, '') && !node.querySelector(':not(br)');
+
 const turndown = new TurndownService({
   headingStyle: 'atx',
   bulletListMarker: '-',
@@ -9,6 +18,8 @@ const turndown = new TurndownService({
   emDelimiter: '_',
   strongDelimiter: '**',
   hr: '---',
+  // A paragraph with nothing in it at all comes here rather than to the rules.
+  blankReplacement: (_content, node) => (node.nodeName === 'P' ? blankLine : (node as { isBlock?: boolean }).isBlock ? '\n\n' : ''),
 });
 turndown.use(gfm);
 
@@ -17,6 +28,7 @@ const fenced = (opening: string, body: string) => `\n\n:::${opening}\n${body.tri
 const textOf = (node: HTMLElement, selector: string) => node.querySelector(selector)?.textContent?.trim() ?? '';
 
 // Later rules take precedence, so these override the GFM plugin and defaults where they overlap.
+turndown.addRule('blankLine', { filter: (node) => isEmptyParagraph(node), replacement: () => blankLine });
 turndown.addRule('strikethrough', { filter: ['del', 's'], replacement: (content) => `~~${content}~~` });
 
 // Turndown's default pads markers to 4 columns ("-   item"); write "- item" / "1. item" like the toolbar.
