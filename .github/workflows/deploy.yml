@@ -24,7 +24,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # onnxruntime-node (pulled in by @huggingface/transformers, but unused: the app runs in the browser)
+      # downloads extra GPU binaries from NuGet on Linux while installing, which fails now and then.
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
       - run: npm run build
       # The page plus its split-out files (loaded on first use) and the offline service worker.
       - uses: actions/upload-pages-artifact@v5
