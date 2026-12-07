@@ -70,6 +70,17 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
     setCurrent(atBottom ? SECTIONS[SECTIONS.length - 1].id : (reached.pop() ?? SECTIONS[0]).id);
   }
 
+  // The last section is made at least a screen tall (see App.css) so a jump can bring it to the top;
+  // that needs the pinned header's height, which changes with the panel's width.
+  useEffect(() => {
+    const top = topRef.current;
+    const panel = panelRef.current;
+    if (!top || !panel) return;
+    const observer = new ResizeObserver(() => panel.style.setProperty('--settings-top-height', `${top.offsetHeight}px`));
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', closeOnEscape);

@@ -1529,6 +1529,8 @@ body.resizing {
 .settings-nav button:hover { background: var(--bg-hover); color: var(--text); }
 .settings-nav button.selected { background: var(--bg-active); color: var(--accent); }
 .settings-nav .icon { width: 15px; height: 15px; }
+/* Tall enough to scroll to the top under the pinned header (Settings.tsx sets its height). */
+.settings-panel > .settings-section:last-child { min-height: calc(100% - var(--settings-top-height, 0px) + 2px); border-bottom: none; }
 
 /* The nav fills the visible screen (dvh: phones' address bars don't push the bottom off-screen);
    its list scrolls inside it so the settings gear stays pinned at the bottom. */
