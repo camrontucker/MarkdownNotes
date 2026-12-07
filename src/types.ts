@@ -26,6 +26,8 @@ export interface Note {
   /** Set while archived (in the Archive folder): the folder it was in, to go back to. */
   archivedFrom?: string | null;
   archivedAt?: number;
+  /** An archived encrypted note's copy of its folder's lock, for putting it back if that folder is gone. */
+  archivedLock?: FolderLock;
 }
 
 /** The Archive's folder id; it's kept out of the notes list and shown from the Trash instead. */

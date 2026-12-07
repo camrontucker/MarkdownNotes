@@ -14,12 +14,12 @@ import { NoteTypeButton } from './components/NoteTypeButton';
 import { SketchNoteEditor } from './components/SketchNoteEditor';
 import { useStoredList, useStoredNumber } from './storage';
 import { useSync } from './useSync';
-import { isLockedNote, lockedFolderOf, useNotesStore } from './useNotesStore';
+import { isLockedNote, lockedFolderOf, noteLockOf, useNotesStore } from './useNotesStore';
 import { PinDialog } from './components/PinDialog';
 import { useVersionCapture } from './history/useVersionCapture';
 import { HistoryButton } from './components/HistoryPanel';
 import { Icon } from './components/Icon';
-import { ARCHIVE_ID, type BinnedFolder, type Folder, type ItemRef, type Note, type NoteType } from './types';
+import { ARCHIVE_ID, type BinnedFolder, type Folder, type FolderLock, type ItemRef, type Note, type NoteType } from './types';
 import { useSettings } from './useSettings';
 import { showPreviewPane } from './mobilePane';
 import './App.css';
@@ -70,7 +70,11 @@ function App() {
   const closeTrash = useCallback(() => setTrashOpen(false), []);
   // Sync gets the notes as saved: those in locked folders only as their sealed text.
   const sync = useSync({ ...store, notes: store.saved });
-  useVersionCapture(notes, (n) => !!n.sealed || !!lockedFolderOf(folders, n.folderId));
+  useVersionCapture(
+    notes,
+    (n) => !!n.sealed || !!noteLockOf(folders, n),
+    (n) => folders.find((f) => f.id === (n.lockId ?? noteLockOf(folders, n)))?.lock
+  );
   const [activeId, setActiveId] = useState<string | null>(() => notes.find((n) => !isLockedNote(n))?.id ?? null);
   const mobile = useMediaQuery(MOBILE_QUERY);
   // Phones start with the notes list folded away, leaving the screen to the note.
@@ -134,30 +138,40 @@ function App() {
   function deletePrompt(item: ItemRef) {
     if (item.type === 'note') {
       const note = notes.find((n) => n.id === item.id);
-      const locked = note && (note.sealed || lockedFolderOf(folders, note.folderId));
+      const locked = note && (note.sealed || noteLockOf(folders, note));
       return {
-        message: `Delete "${note ? noteTitle(note) : ''}"?`,
-        detail: locked ? "It's in a locked folder, so it can't be restored from the Trash." : 'It moves to the Trash (in the … menu), where you can restore it.',
+        message: `Delete "${note ? (isLockedNote(note) ? 'Locked note' : noteTitle(note)) : ''}"?`,
+        detail: `It moves to the Trash (in the … menu), where you can restore it${locked ? ', still encrypted' : ''}.`,
         confirmLabel: 'Delete note',
         hasContents: false,
+        withContents: false,
       };
     }
-    const name = folders.find((f) => f.id === item.id)?.name ?? '';
+    const folder = folders.find((f) => f.id === item.id);
+    const name = folder?.name ?? '';
     const { folderIds, noteIds } = contentsOf(item.id);
     const hasContents = folderIds.size > 1 || noteIds.size > 0;
-    const locked = [...noteIds].some((id) => {
-      const note = notes.find((n) => n.id === id);
-      return note && (note.sealed || lockedFolderOf(folders, note.folderId));
-    });
+    const what = [count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ');
+    // A locked folder's notes always go with it, so they stay encrypted (moving up a level would open them).
+    if (folder?.lock && hasContents) {
+      return {
+        message: `Delete locked folder "${name}"?`,
+        detail: `Its ${what} go to the Trash with it, still encrypted. You can restore it all from there and open it with its PIN.`,
+        confirmLabel: 'Delete folder',
+        hasContents: false,
+        withContents: true,
+      };
+    }
     return {
       message: `Delete folder "${name}"?`,
       detail: !hasContents
         ? 'The folder is empty. It goes to the Trash.'
         : deleteContents
-          ? `Its ${[count(noteIds.size, 'note'), count(folderIds.size - 1, 'subfolder')].filter((s) => !s.startsWith('0 ')).join(' and ')} will be deleted too. You can restore ${locked ? 'the folders from the Trash, but not the notes of a locked folder' : 'it all from the Trash'}.`
+          ? `Its ${what} will be deleted too. You can restore it all from the Trash.`
           : 'Its notes and folders will move up a level; they are not deleted. The folder goes to the Trash.',
       confirmLabel: 'Delete folder',
       hasContents,
+      withContents: false,
     };
   }
 
@@ -276,7 +290,11 @@ function App() {
       if (item.type === 'note') return withArchive;
       return withArchive.map((f) => (f.id === item.id ? { ...f, ...archived, archivedFrom: f.parentId, parentId: ARCHIVE_ID } : f));
     });
-    if (item.type === 'note') setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...archived, archivedFrom: n.folderId, folderId: ARCHIVE_ID } : n)));
+    if (item.type === 'note') {
+      // An encrypted note keeps a copy of its folder's lock, so it can still be put back if that folder goes.
+      const lockOfNote = (n: Note) => (n.sealed ? folders.find((f) => f.id === n.lockId)?.lock : undefined);
+      setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...archived, archivedFrom: n.folderId, archivedLock: lockOfNote(n), folderId: ARCHIVE_ID } : n)));
+    }
     const gone = item.type === 'note' ? new Set([item.id]) : contentsOf(item.id).noteIds;
     if (activeId && gone.has(activeId)) setActiveId(listNotes.find((n) => !gone.has(n.id))?.id ?? null);
   }
@@ -284,15 +302,35 @@ function App() {
   /** Puts an archived item back where it was (or at the top level if that folder is gone or archived). */
   function unarchive(item: ItemRef) {
     const back = (from: string | null | undefined) => (from && folders.some((f) => f.id === from) && !archivedFolderIds.has(from) ? from : null);
-    const cleared = { archivedFrom: undefined, archivedAt: undefined, order: firstOrder() };
-    if (item.type === 'note') setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...cleared, folderId: back(n.archivedFrom) } : n)));
-    else setFolders((prev) => prev.map((f) => (f.id === item.id ? { ...f, ...cleared, parentId: back(f.archivedFrom) } : f)));
+    const cleared = { archivedFrom: undefined, archivedAt: undefined, archivedLock: undefined, order: firstOrder() };
+    const note = item.type === 'note' ? notes.find((n) => n.id === item.id) : undefined;
+    if (note) {
+      const home = note.sealed ? homeForSealed(back(note.archivedFrom), note.lockId, note.archivedLock) : { folderId: back(note.archivedFrom), lockId: note.lockId };
+      if (home.newFolder) setFolders((prev) => [...prev, home.newFolder!]);
+      setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...cleared, folderId: home.folderId, lockId: home.lockId } : n)));
+    } else if (item.type === 'folder') setFolders((prev) => prev.map((f) => (f.id === item.id ? { ...f, ...cleared, parentId: back(f.archivedFrom) } : f)));
   }
 
-  /** Archiving a note out of a locked folder would decrypt it, so only whole locked folders can be archived. */
+  /** Anything not already archived can be archived; notes from a locked folder stay encrypted (see noteLockOf). */
   const canArchive = (item: ItemRef) =>
-    !archivedFolderIds.has(item.type === 'folder' ? (folders.find((f) => f.id === item.id)?.parentId ?? '') : (notes.find((n) => n.id === item.id)?.folderId ?? '')) &&
-    (item.type === 'folder' ? !lockedFolderOf(folders, folders.find((f) => f.id === item.id)?.parentId ?? null) : !lockedFolderOf(folders, notes.find((n) => n.id === item.id)?.folderId ?? null));
+    !archivedFolderIds.has(item.type === 'folder' ? (folders.find((f) => f.id === item.id)?.parentId ?? '') : (notes.find((n) => n.id === item.id)?.folderId ?? ''));
+
+  /**
+   * Where a restored encrypted note can go so its PIN still opens it: `wanted` if that's under its lock,
+   * else its locked folder, else (that folder is gone or no longer has that lock) a new folder with the lock
+   * it was saved with, which the same PIN opens.
+   */
+  function homeForSealed(wanted: string | null, lockId: string | undefined, lock: FolderLock | undefined): { folderId: string | null; lockId?: string; newFolder?: Folder } {
+    if (!lockId) return { folderId: wanted };
+    const lockFolder = folders.find((f) => f.id === lockId && f.lock && (!lock || f.lock.salt === lock.salt));
+    if (lockFolder && !archivedFolderIds.has(lockFolder.id)) {
+      return { folderId: wanted && lockedFolderOf(folders, wanted) === lockId ? wanted : lockId, lockId };
+    }
+    if (!lock) return { folderId: wanted, lockId };
+    const order = firstOrder();
+    const id = crypto.randomUUID();
+    return { folderId: id, lockId: id, newFolder: { id, name: 'Restored locked notes', parentId: null, createdAt: -order, order, lock } };
+  }
 
   const prompt = pendingDelete && deletePrompt(pendingDelete);
 
@@ -353,24 +391,35 @@ function App() {
             const back = [{ ...top, parentId, order: firstOrder() }, ...below].filter((f) => !present.has(f.id));
             setFolders((prev) => [...prev, ...back]);
             const restoredIds = new Set(back.map((f) => f.id).concat([...present]));
+            // Encrypted notes need their lock: it came back with the folder, is still here, or gets a new folder.
+            const locks = new Map([...folders, ...back].filter((f) => f.lock).map((f) => [f.id, f.lock!]));
+            const made = new Map<string, Folder>();
+            const placed = restoredNotes.map(({ lock, ...n }) => {
+              const folderId = n.folderId && restoredIds.has(n.folderId) ? n.folderId : null;
+              if (!n.sealed || !n.lockId || locks.get(n.lockId)?.salt === (lock ?? locks.get(n.lockId))?.salt) return { ...n, folderId };
+              const home = made.get(n.lockId) ?? homeForSealed(null, n.lockId, lock).newFolder;
+              if (!home) return { ...n, folderId };
+              made.set(n.lockId, home);
+              return { ...n, folderId: home.id, lockId: home.id };
+            });
+            setFolders((prev) => [...prev, ...made.values()]);
             setNotes((prev) => [
-              ...restoredNotes.map((n) => ({
-                ...n,
-                folderId: n.folderId && restoredIds.has(n.folderId) ? n.folderId : null,
-                updatedAt: Date.now(),
-                order: firstOrder(),
-              })),
+              ...placed.map((n) => ({ ...n, content: n.sealed ? '' : n.content, updatedAt: Date.now(), order: firstOrder() })),
               ...prev,
             ]);
             setBinFolders((prev) => prev.filter((b) => b !== entry && b.folders[0].id !== top.id));
             setTrashOpen(false);
           }}
           onForgetFolder={(entry) => setBinFolders((prev) => prev.filter((b) => b.folders[0].id !== entry.folders[0].id))}
-          onRestore={(restored) => {
-            const folderId = folders.some((f) => f.id === restored.folderId) ? restored.folderId : null;
-            setNotes((prev) => [{ ...restored, folderId, updatedAt: Date.now(), order: firstOrder() }, ...prev]);
+          onRestore={({ lock, ...restored }) => {
+            const wanted = restored.folderId && folders.some((f) => f.id === restored.folderId) && !archivedFolderIds.has(restored.folderId) ? restored.folderId : null;
+            const home = restored.sealed ? homeForSealed(wanted, restored.lockId, lock) : { folderId: wanted, lockId: undefined };
+            if (home.newFolder) setFolders((prev) => [...prev, home.newFolder!]);
+            setNotes((prev) => [{ ...restored, folderId: home.folderId, lockId: home.lockId, updatedAt: Date.now(), order: firstOrder() }, ...prev]);
             setActiveId(restored.id);
             setTrashOpen(false);
+            // A restored encrypted note opens with its folder's PIN.
+            if (home.lockId && store.lockState(home.lockId) !== 'open') setPinPrompt({ folderId: home.lockId, mode: 'unlock' });
           }}
         />
       )}
@@ -428,7 +477,7 @@ function App() {
               : undefined
           }
           onConfirm={() => {
-            remove(pendingDelete, prompt.hasContents && deleteContents);
+            remove(pendingDelete, prompt.withContents || (prompt.hasContents && deleteContents));
             setPendingDelete(null);
             setDeleteContents(false);
           }}

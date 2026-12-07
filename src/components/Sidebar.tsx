@@ -166,7 +166,12 @@ export function Sidebar({
     }
     const lock = lockState(item.id);
     if (lock === 'locked') {
-      return [{ label: 'Unlock…', icon: <Icon name="unlock" />, menuOnly: true, run: () => onFolderLock(item.id, 'unlock') }, rename];
+      return [
+        { label: 'Unlock…', icon: <Icon name="unlock" />, menuOnly: true, run: () => onFolderLock(item.id, 'unlock') },
+        rename,
+        // Its notes go along still encrypted (to the Trash or the Archive), so it needn't be unlocked first.
+        { label: 'Delete or archive…', icon: '×', danger: true, menuOnly: true, divider: true, run: () => onDelete(item) },
+      ];
     }
     const lockActions: RowAction[] =
       lock === 'open'

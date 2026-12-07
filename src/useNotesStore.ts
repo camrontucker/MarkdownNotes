@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { deleteHistory } from './history/versionStore';
 import { useStoredList } from './storage';
-import type { Folder, Note, Tombstones } from './types';
+import { ARCHIVE_ID, type Folder, type Note, type Tombstones } from './types';
 import { createLock, openLock, openNote, sealNote, secretOf } from './vault';
 
 const TOMBSTONES_KEY = 'mdnotes.deleted.v1';
@@ -55,7 +55,28 @@ export function lockedFolderOf(folders: Folder[], folderId: string | null): stri
   return null;
 }
 
-type Patch = { id: string; check: (note: Note) => boolean; patch: Partial<Note> };
+/** Whether a folder is the Archive or inside it. */
+function inArchive(folders: Folder[], folderId: string | null): boolean {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  for (let id = folderId, steps = 0; id && steps < 1000; steps++) {
+    if (id === ARCHIVE_ID) return true;
+    id = byId.get(id)?.parentId ?? null;
+  }
+  return false;
+}
+
+/**
+ * The locked folder whose PIN a note is under: the one it's in, or for an archived note that was
+ * in one, that folder still (archiving doesn't decrypt it).
+ */
+export function noteLockOf(folders: Folder[], note: Note): string | null {
+  const direct = lockedFolderOf(folders, note.folderId);
+  if (direct) return direct;
+  if (note.sealed && note.lockId && inArchive(folders, note.folderId) && folders.some((f) => f.id === note.lockId && f.lock)) return note.lockId;
+  return null;
+}
+
+type Patch ={ id: string; check: (note: Note) => boolean; patch: Partial<Note> };
 
 /**
  * Notes and folders in localStorage, with what sync needs: every edit stamps `changedAt`,
@@ -148,7 +169,7 @@ export function useNotesStore(seed: () => Note[]) {
     const now: Patch[] = [];
     const later: Promise<Patch | null>[] = [];
     for (const note of notes) {
-      const lockId = lockedFolderOf(folders, note.folderId);
+      const lockId = noteLockOf(folders, note);
       if (note.sealed && !note.open) {
         const key = keys.get(note.lockId ?? '');
         const job = `open:${note.id}:${note.sealed}`;
@@ -185,7 +206,7 @@ export function useNotesStore(seed: () => Note[]) {
         sealNote(key, note)
           .then((sealed) => ({
             id: note.id,
-            check: (n: Note) => secretOf(n) === secret && lockedFolderOf(latest.current.folders, n.folderId) === lockId,
+            check: (n: Note) => secretOf(n) === secret && noteLockOf(latest.current.folders, n) === lockId,
             // Sealing a plain note changes what's saved, so it's a change to sync.
             patch: { sealed, lockId, open: true, ...(wasSealed ? {} : { changedAt: Date.now() }) },
           }))
@@ -205,7 +226,7 @@ export function useNotesStore(seed: () => Note[]) {
   const closeFolder = useCallback(
     async (lockId: string, key: CryptoKey) => {
       const { notes: current, folders: currentFolders } = latest.current;
-      const inside = current.filter((n) => lockedFolderOf(currentFolders, n.folderId) === lockId && (n.open || !n.sealed));
+      const inside = current.filter((n) => noteLockOf(currentFolders, n) === lockId && (n.open || !n.sealed));
       const sealed = await Promise.all(inside.map((n) => sealNote(key, n).then((s) => [n.id, s] as const)));
       const byId = new Map(sealed.map(([id, s]) => [id, { s }]));
       setNotesRaw((prev) =>
@@ -235,7 +256,7 @@ export function useNotesStore(seed: () => Note[]) {
       const { lock, key } = await createLock(pin);
       setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, lock } : f)));
       latest.current = { ...latest.current, folders: latest.current.folders.map((f) => (f.id === folderId ? { ...f, lock } : f)) };
-      const inside = latest.current.notes.filter((n) => lockedFolderOf(latest.current.folders, n.folderId) === folderId);
+      const inside = latest.current.notes.filter((n) => noteLockOf(latest.current.folders, n) === folderId);
       await closeFolder(folderId, key);
       // Earlier versions are kept in plain text in this browser's history, so they go.
       await Promise.all(inside.map((n) => deleteHistory(n.id).catch(() => undefined)));

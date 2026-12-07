@@ -1,4 +1,4 @@
-import type { NoteType } from '../types';
+import type { FolderLock, NoteType } from '../types';
 
 /**
  * Past versions of each note, kept in this browser's IndexedDB (they can outgrow localStorage).
@@ -16,6 +16,13 @@ export interface Version {
   /** Also set on that version, for non-Markdown notes: their kind and name, so a restore brings them back as they were. */
   noteType?: NoteType;
   title?: string;
+  /**
+   * Set instead of `content` when the deleted note was in a locked folder: its encrypted text, the
+   * folder whose PIN opens it, and that folder's lock, so it can be restored even if the folder is gone.
+   */
+  sealed?: string;
+  lockId?: string;
+  lock?: FolderLock;
 }
 
 /** Newest versions kept per note; older ones are thinned out (see prune). */

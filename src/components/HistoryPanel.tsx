@@ -51,7 +51,8 @@ function HistoryPanel({ noteId, content, onRestore, plain = false, sketch = fals
     void listVersions(noteId).then((list) => {
       if (!live) return;
       // Hide versions identical to what's on screen now.
-      const shown = list.filter((v) => v.content !== content);
+      // An encrypted record (kept for the Trash) has no text to show.
+      const shown = list.filter((v) => v.content !== content && !v.sealed);
       setVersions(shown);
       setSelected(shown[0] ?? null);
     });

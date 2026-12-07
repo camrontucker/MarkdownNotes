@@ -3,7 +3,7 @@ import { deleteHistory, listVersions, type Version } from '../history/versionSto
 import { renderMarkdown } from '../markdownRender';
 import { parseSketch, sketchSvg } from '../sketch';
 import { noteTitle } from '../noteText';
-import { ARCHIVE_ID, type BinnedFolder, type Folder, type ItemRef, type Note, type NoteType, type Tombstones } from '../types';
+import { ARCHIVE_ID, type BinnedFolder, type Folder, type FolderLock, type ItemRef, type Note, type NoteType, type Tombstones } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
 
@@ -14,6 +14,10 @@ export interface RestoredNote {
   createdAt: number;
   type?: NoteType;
   title?: string;
+  /** For a note from a locked folder: still encrypted (see Version). */
+  sealed?: string;
+  lockId?: string;
+  lock?: FolderLock;
 }
 
 interface DeletedNote {
@@ -60,10 +64,11 @@ const asRestored = (item: DeletedNote): RestoredNote => ({
   folderId: item.last.deletedFrom?.folderId ?? null,
   createdAt: item.firstAt,
   ...(item.last.noteType ? { type: item.last.noteType, title: item.last.title } : {}),
+  ...(item.last.sealed ? { sealed: item.last.sealed, lockId: item.last.lockId, lock: item.last.lock } : {}),
 });
 
-/** A deleted note's name, by the same rule as a live note's. */
-const deletedTitle = (v: Version) => noteTitle({ content: v.content, type: v.noteType, title: v.title });
+/** A deleted note's name, by the same rule as a live note's; an encrypted one's name is encrypted too. */
+const deletedTitle = (v: Version) => (v.sealed ? 'Locked note' : noteTitle({ content: v.content, type: v.noteType, title: v.title }));
 
 /** Deleted notes and folders, kept in this browser until deleted forever. */
 export function TrashPanel(props: TrashPanelProps) {
@@ -205,7 +210,9 @@ export function TrashPanel(props: TrashPanelProps) {
                   </button>
                 </div>
                 {selected.kind === 'note' ? (
-                  selected.last.noteType === 'sketch' ? (
+                  selected.last.sealed ? (
+                    <p className="history-empty">This note is from a locked folder and is still encrypted. Restore it, then open it with the folder's PIN.</p>
+                  ) : selected.last.noteType === 'sketch' ? (
                     <div className="history-preview history-sketch" dangerouslySetInnerHTML={{ __html: sketchSvg(parseSketch(selected.last.content)) }} />
                   ) : selected.last.noteType ? (
                     <pre className="history-preview history-raw">{selected.last.content}</pre>
@@ -252,7 +259,7 @@ export function TrashPanel(props: TrashPanelProps) {
 function ArchiveView({ notes, folders, lockState, onUnarchive, onDeleteArchived }: TrashPanelProps) {
   const items = [
     ...folders.filter((f) => f.parentId === ARCHIVE_ID).map((f) => ({ ref: { type: 'folder', id: f.id } as ItemRef, name: f.name, at: f.archivedAt ?? 0 })),
-    ...notes.filter((n) => n.folderId === ARCHIVE_ID).map((n) => ({ ref: { type: 'note', id: n.id } as ItemRef, name: noteTitle(n), at: n.archivedAt ?? 0 })),
+    ...notes.filter((n) => n.folderId === ARCHIVE_ID).map((n) => ({ ref: { type: 'note', id: n.id } as ItemRef, name: n.sealed && !n.open ? 'Locked note' : noteTitle(n), at: n.archivedAt ?? 0 })),
   ].sort((a, b) => b.at - a.at);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = items.find((i) => i.ref.id === selectedId) ?? items[0] ?? null;
@@ -294,7 +301,9 @@ function ArchiveView({ notes, folders, lockState, onUnarchive, onDeleteArchived 
                 </button>
               </div>
               {note ? (
-                note.type === 'sketch' ? (
+                note.sealed && !note.open ? (
+                  <p className="history-empty">This note is from a locked folder. Put it back, then open it with the folder's PIN.</p>
+                ) : note.type === 'sketch' ? (
                   <div className="history-preview history-sketch" dangerouslySetInnerHTML={{ __html: sketchSvg(parseSketch(note.content)) }} />
                 ) : note.type && note.type !== 'markdown' ? (
                   <pre className="history-preview history-raw">{note.content}</pre>
@@ -322,7 +331,7 @@ function LiveFolderContents({ folderId, folders, notes }: { folderId: string; fo
       rows.push({ depth, label: f.name, folder: true, key: f.id });
       walk(f.id, depth + 1);
     }
-    for (const n of notes.filter((n) => n.folderId === parent)) rows.push({ depth, label: noteTitle(n), folder: false, key: n.id });
+    for (const n of notes.filter((n) => n.folderId === parent)) rows.push({ depth, label: n.sealed && !n.open ? 'Locked note' : noteTitle(n), folder: false, key: n.id });
   };
   walk(folderId, 0);
   return (
