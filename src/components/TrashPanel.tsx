@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { deleteHistory, listVersions, type Version } from '../history/versionStore';
 import { renderMarkdown } from '../markdownRender';
 import { parseSketch, sketchSvg } from '../sketch';
@@ -47,13 +47,77 @@ interface TrashPanelProps {
   folders: Folder[];
   binFolders: BinnedFolder[];
   lockState: (folderId: string) => 'none' | 'locked' | 'open';
-  onUnarchive: (item: ItemRef) => void;
-  onDeleteArchived: (item: ItemRef) => void;
-  onRestore: (note: RestoredNote) => void;
-  onRestoreFolder: (entry: BinnedFolder, notes: RestoredNote[]) => void;
-  onForgetFolder: (entry: BinnedFolder) => void;
+  onUnarchive: (items: ItemRef[]) => void;
+  /** Moves archived items to the Trash. */
+  onDeleteArchived: (items: ItemRef[]) => void;
+  /** Restores deleted notes, and deleted folders with the notes deleted along with them. */
+  onRestore: (notes: RestoredNote[], folders: { entry: BinnedFolder; notes: RestoredNote[] }[]) => void;
+  onForgetFolders: (entries: BinnedFolder[]) => void;
   onClose: () => void;
 }
+
+/**
+ * A list of items to preview one at a time and tick several of, for acting on them together.
+ * `checked` holds ticked ids; the actions apply to those, or to the previewed item when none are ticked.
+ */
+function PickList<T>({
+  items,
+  idOf,
+  label,
+  previewId,
+  onPreview,
+  checked,
+  onChecked,
+  children,
+}: {
+  items: T[];
+  idOf: (item: T) => string;
+  label: string;
+  previewId: string | null;
+  onPreview: (id: string) => void;
+  checked: Set<string>;
+  onChecked: (ids: Set<string>) => void;
+  children: (item: T) => ReactNode;
+}) {
+  const ticked = items.filter((i) => checked.has(idOf(i))).length;
+  const all = ticked > 0 && ticked === items.length;
+  const toggle = (id: string) => {
+    const next = new Set(checked);
+    if (!next.delete(id)) next.add(id);
+    onChecked(next);
+  };
+  return (
+    <div className="history-list pick-list">
+      <label className="pick-all">
+        <input
+          type="checkbox"
+          checked={all}
+          ref={(box) => {
+            if (box) box.indeterminate = ticked > 0 && !all;
+          }}
+          onChange={() => onChecked(all ? new Set() : new Set(items.map(idOf)))}
+          aria-label={`Select all ${label}`}
+        />
+        {ticked ? `${ticked} selected` : 'Select all'}
+      </label>
+      <ul>
+        {items.map((item) => {
+          const id = idOf(item);
+          return (
+            <li key={id} className={[checked.has(id) && 'checked', previewId === id && 'selected'].filter(Boolean).join(' ')}>
+              <input type="checkbox" className="pick-box" checked={checked.has(id)} onChange={() => toggle(id)} aria-label="Select" />
+              <button aria-current={previewId === id ? 'true' : undefined} onClick={() => onPreview(id)}>
+                {children(item)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const when = (at: number) =>
   new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -72,11 +136,13 @@ const deletedTitle = (v: Version) => (v.sealed ? 'Locked note' : noteTitle({ con
 
 /** Deleted notes and folders, kept in this browser until deleted forever. */
 export function TrashPanel(props: TrashPanelProps) {
-  const { deleted, notes, binFolders, onRestore, onRestoreFolder, onForgetFolder, onClose } = props;
+  const { deleted, notes, binFolders, onRestore, onForgetFolders, onClose } = props;
   const [tab, setTab] = useState<'trash' | 'archive'>('trash');
   const [items, setItems] = useState<BinItem[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [confirmForget, setConfirmForget] = useState<BinItem | null>(null);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [confirmForget, setConfirmForget] = useState<BinItem[] | null>(null);
+  const [confirmArchiveDelete, setConfirmArchiveDelete] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
 
   useEffect(() => {
@@ -112,39 +178,47 @@ export function TrashPanel(props: TrashPanelProps) {
   }, [deleted, notes, binFolders]);
 
   useEffect(() => {
-    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && !confirmForget && !confirmEmpty && onClose();
+    const dialogOpen = !!confirmForget || confirmEmpty || confirmArchiveDelete;
+    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && !dialogOpen && onClose();
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onClose, confirmForget, confirmEmpty]);
+  }, [onClose, confirmForget, confirmEmpty, confirmArchiveDelete]);
 
   const selected = items?.find((d) => d.id === selectedId) ?? null;
+  const ticked = items?.filter((d) => checked.has(d.id)) ?? [];
+  /** What the buttons act on: the ticked items, or the one being previewed. */
+  const targets = ticked.length ? ticked : selected ? [selected] : [];
 
-  function restore(item: BinItem) {
-    if (item.kind === 'note') onRestore(asRestored(item));
-    else onRestoreFolder(item.entry, item.notes.map(asRestored));
+  function switchTab(next: 'trash' | 'archive') {
+    setTab(next);
+    setChecked(new Set());
   }
 
-  async function forget(item: BinItem) {
-    if (item.kind === 'note') {
-      await deleteHistory(item.id);
-      setItems((list) => list?.filter((d) => d.id !== item.id) ?? null);
-    } else {
-      await Promise.all(item.notes.map((n) => deleteHistory(n.id)));
-      onForgetFolder(item.entry);
-    }
+  function restore(list: BinItem[]) {
+    const loose = list.filter((d): d is DeletedNote => d.kind === 'note').map(asRestored);
+    const folders = list.filter((d): d is DeletedFolder => d.kind === 'folder').map((d) => ({ entry: d.entry, notes: d.notes.map(asRestored) }));
+    onRestore(loose, folders);
+  }
+
+  /** Deletes items forever: their version history, and the folders' Trash entries. */
+  async function forget(list: BinItem[]) {
+    await Promise.all(list.flatMap((item) => (item.kind === 'note' ? [item.id] : item.notes.map((n) => n.id))).map((id) => deleteHistory(id)));
+    const entries = list.filter((d): d is DeletedFolder => d.kind === 'folder').map((d) => d.entry);
+    if (entries.length) onForgetFolders(entries);
+    const gone = new Set(list.map((d) => d.id));
+    setItems((all) => all?.filter((d) => !gone.has(d.id)) ?? null);
+    setChecked(new Set());
     setConfirmForget(null);
   }
 
   /** Deletes everything in the bin forever. */
   async function emptyBin() {
-    const all = items ?? [];
-    await Promise.all(all.flatMap((item) => (item.kind === 'note' ? [item.id] : item.notes.map((n) => n.id))).map((id) => deleteHistory(id)));
-    for (const item of all) if (item.kind === 'folder') onForgetFolder(item.entry);
-    setItems([]);
+    await forget(items ?? []);
     setConfirmEmpty(false);
   }
 
   const nameOf = (item: BinItem) => (item.kind === 'note' ? deletedTitle(item.last) : item.entry.folders[0].name);
+  const forgetFolders = confirmForget?.filter((d) => d.kind === 'folder').length ?? 0;
 
   return (
     <>
@@ -163,17 +237,23 @@ export function TrashPanel(props: TrashPanelProps) {
           </button>
         </header>
         <nav className="settings-nav trash-tabs">
-          <button className={tab === 'trash' ? 'selected' : ''} aria-current={tab === 'trash' ? 'true' : undefined} onClick={() => setTab('trash')}>
+          <button className={tab === 'trash' ? 'selected' : ''} aria-current={tab === 'trash' ? 'true' : undefined} onClick={() => switchTab('trash')}>
             <Icon name="trash" />
             Deleted
           </button>
-          <button className={tab === 'archive' ? 'selected' : ''} aria-current={tab === 'archive' ? 'true' : undefined} onClick={() => setTab('archive')}>
+          <button className={tab === 'archive' ? 'selected' : ''} aria-current={tab === 'archive' ? 'true' : undefined} onClick={() => switchTab('archive')}>
             <Icon name="archive" />
             Archive
           </button>
         </nav>
         {tab === 'archive' ? (
-          <ArchiveView {...props} />
+          <ArchiveView
+            {...props}
+            checked={checked}
+            onChecked={setChecked}
+            confirmDelete={confirmArchiveDelete}
+            onConfirmDelete={setConfirmArchiveDelete}
+          />
         ) : (
         <>
         <p className="history-hint">
@@ -184,29 +264,27 @@ export function TrashPanel(props: TrashPanelProps) {
           <p className="history-empty">The Trash is empty.</p>
         ) : (
           <div className="history-body">
-            <ul className="history-list">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button className={selected?.id === item.id ? 'selected' : ''} onClick={() => setSelectedId(item.id)}>
-                    <span className="history-when bin-name">
-                      <Icon name={item.kind === 'folder' ? 'folder' : 'file'} />
-                      {nameOf(item)}
-                    </span>
-                    <span className="history-title">Deleted {when(item.deletedAt)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <PickList items={items} idOf={(d) => d.id} label="deleted items" previewId={selected?.id ?? null} onPreview={setSelectedId} checked={checked} onChecked={setChecked}>
+              {(item) => (
+                <>
+                  <span className="history-when bin-name">
+                    <Icon name={item.kind === 'folder' ? 'folder' : 'file'} />
+                    {nameOf(item)}
+                  </span>
+                  <span className="history-title">Deleted {when(item.deletedAt)}</span>
+                </>
+              )}
+            </PickList>
             {selected && (
               <div className="history-detail">
                 <div className="history-detail-bar">
-                  <button className="trash-forget" onClick={() => setConfirmForget(selected)}>
+                  <button className="trash-forget" onClick={() => setConfirmForget(targets)}>
                     <Icon name="x" />
-                    Delete forever
+                    {ticked.length > 1 ? `Delete ${ticked.length} forever` : 'Delete forever'}
                   </button>
-                  <button className="history-restore" onClick={() => restore(selected)}>
+                  <button className="history-restore" onClick={() => restore(targets)}>
                     <Icon name="undo" />
-                    {selected.kind === 'folder' ? 'Restore folder' : 'Restore note'}
+                    {ticked.length > 1 ? `Restore ${ticked.length}` : targets[0].kind === 'folder' ? 'Restore folder' : 'Restore note'}
                   </button>
                 </div>
                 {selected.kind === 'note' ? (
@@ -231,11 +309,15 @@ export function TrashPanel(props: TrashPanelProps) {
       </aside>
       {confirmForget && (
         <ConfirmDialog
-          message={`Delete "${nameOf(confirmForget)}" forever?`}
+          message={
+            confirmForget.length === 1
+              ? `Delete "${nameOf(confirmForget[0])}" forever?`
+              : `Delete ${[plural(confirmForget.length - forgetFolders, 'note'), plural(forgetFolders, 'folder')].filter((s) => !s.startsWith('0 ')).join(' and ')} forever?`
+          }
           detail={
-            confirmForget.kind === 'folder'
-              ? "The folder, its subfolders and its notes' content and history are removed from this browser. This can't be undone."
-              : "Its content and version history are removed from this browser. This can't be undone."
+            forgetFolders
+              ? `${confirmForget.length === 1 ? 'The folder' : 'They'}, with any subfolders and the content and history of the notes inside, are removed from this browser. This can't be undone.`
+              : `${confirmForget.length === 1 ? 'Its' : 'Their'} content and version history are removed from this browser. This can't be undone.`
           }
           confirmLabel="Delete forever"
           onConfirm={() => void forget(confirmForget)}
@@ -256,7 +338,17 @@ export function TrashPanel(props: TrashPanelProps) {
 }
 
 /** Archived notes and folders: out of the notes list, but not deleted. */
-function ArchiveView({ notes, folders, lockState, onUnarchive, onDeleteArchived }: TrashPanelProps) {
+function ArchiveView({
+  notes,
+  folders,
+  lockState,
+  onUnarchive,
+  onDeleteArchived,
+  checked,
+  onChecked,
+  confirmDelete,
+  onConfirmDelete,
+}: TrashPanelProps & { checked: Set<string>; onChecked: (ids: Set<string>) => void; confirmDelete: boolean; onConfirmDelete: (open: boolean) => void }) {
   const items = [
     ...folders.filter((f) => f.parentId === ARCHIVE_ID).map((f) => ({ ref: { type: 'folder', id: f.id } as ItemRef, name: f.name, at: f.archivedAt ?? 0 })),
     ...notes.filter((n) => n.folderId === ARCHIVE_ID).map((n) => ({ ref: { type: 'note', id: n.id } as ItemRef, name: n.sealed && !n.open ? 'Locked note' : noteTitle(n), at: n.archivedAt ?? 0 })),
@@ -264,6 +356,10 @@ function ArchiveView({ notes, folders, lockState, onUnarchive, onDeleteArchived 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = items.find((i) => i.ref.id === selectedId) ?? items[0] ?? null;
   const note = selected?.ref.type === 'note' ? notes.find((n) => n.id === selected.ref.id) : undefined;
+  const ticked = items.filter((i) => checked.has(i.ref.id));
+  const targets = (ticked.length ? ticked : selected ? [selected] : []).map((i) => i.ref);
+  const tickedFolders = ticked.filter((i) => i.ref.type === 'folder').length;
+  const done = () => onChecked(new Set());
 
   return (
     <>
@@ -275,29 +371,39 @@ function ArchiveView({ notes, folders, lockState, onUnarchive, onDeleteArchived 
         <p className="history-empty">Nothing is archived.</p>
       ) : (
         <div className="history-body">
-          <ul className="history-list">
-            {items.map((item) => (
-              <li key={item.ref.id}>
-                <button className={selected?.ref.id === item.ref.id ? 'selected' : ''} onClick={() => setSelectedId(item.ref.id)}>
-                  <span className="history-when bin-name">
-                    <Icon name={item.ref.type === 'folder' ? (lockState(item.ref.id) === 'none' ? 'folder' : 'lock') : 'file'} />
-                    {item.name}
-                  </span>
-                  <span className="history-title">{item.at ? `Archived ${when(item.at)}` : 'Archived'}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <PickList items={items} idOf={(i) => i.ref.id} label="archived items" previewId={selected?.ref.id ?? null} onPreview={setSelectedId} checked={checked} onChecked={onChecked}>
+            {(item) => (
+              <>
+                <span className="history-when bin-name">
+                  <Icon name={item.ref.type === 'folder' ? (lockState(item.ref.id) === 'none' ? 'folder' : 'lock') : 'file'} />
+                  {item.name}
+                </span>
+                <span className="history-title">{item.at ? `Archived ${when(item.at)}` : 'Archived'}</span>
+              </>
+            )}
+          </PickList>
           {selected && (
             <div className="history-detail">
               <div className="history-detail-bar">
-                <button className="trash-forget" onClick={() => onDeleteArchived(selected.ref)}>
+                <button
+                  className="trash-forget"
+                  onClick={() => {
+                    if (targets.length > 1) onConfirmDelete(true);
+                    else onDeleteArchived(targets);
+                  }}
+                >
                   <Icon name="trash" />
-                  Delete
+                  {ticked.length > 1 ? `Delete ${ticked.length}` : 'Delete'}
                 </button>
-                <button className="history-restore" onClick={() => onUnarchive(selected.ref)}>
+                <button
+                  className="history-restore"
+                  onClick={() => {
+                    onUnarchive(targets);
+                    done();
+                  }}
+                >
                   <Icon name="undo" />
-                  Put back
+                  {ticked.length > 1 ? `Put back ${ticked.length}` : 'Put back'}
                 </button>
               </div>
               {note ? (
@@ -318,6 +424,19 @@ function ArchiveView({ notes, folders, lockState, onUnarchive, onDeleteArchived 
             </div>
           )}
         </div>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          message={`Delete ${[plural(ticked.length - tickedFolders, 'note'), plural(tickedFolders, 'folder')].filter((s) => !s.startsWith('0 ')).join(' and ')}?`}
+          detail={`They move to the Trash${tickedFolders ? ', each folder with everything in it' : ''}. You can restore them from there.`}
+          confirmLabel="Delete"
+          onConfirm={() => {
+            onDeleteArchived(targets);
+            onConfirmDelete(false);
+            done();
+          }}
+          onCancel={() => onConfirmDelete(false)}
+        />
       )}
     </>
   );

@@ -5,7 +5,7 @@ import { Editor } from './components/Editor';
 import { ResizeHandle } from './components/ResizeHandle';
 import { Sidebar } from './components/Sidebar';
 import { SettingsButton } from './components/Settings';
-import { TrashPanel } from './components/TrashPanel';
+import { TrashPanel, type RestoredNote } from './components/TrashPanel';
 import { SyncBanner } from './components/SyncBanner';
 import { isMobileScreen, MOBILE_QUERY, useMediaQuery } from './useMediaQuery';
 import { placeAt, wouldCreateCycle } from './folderTree';
@@ -299,16 +299,72 @@ function App() {
     if (activeId && gone.has(activeId)) setActiveId(listNotes.find((n) => !gone.has(n.id))?.id ?? null);
   }
 
-  /** Puts an archived item back where it was (or at the top level if that folder is gone or archived). */
-  function unarchive(item: ItemRef) {
+  /** Puts archived items back where they were (or at the top level if that folder is gone or archived). */
+  function unarchive(items: ItemRef[]) {
     const back = (from: string | null | undefined) => (from && folders.some((f) => f.id === from) && !archivedFolderIds.has(from) ? from : null);
     const cleared = { archivedFrom: undefined, archivedAt: undefined, archivedLock: undefined, order: firstOrder() };
-    const note = item.type === 'note' ? notes.find((n) => n.id === item.id) : undefined;
-    if (note) {
-      const home = note.sealed ? homeForSealed(back(note.archivedFrom), note.lockId, note.archivedLock) : { folderId: back(note.archivedFrom), lockId: note.lockId };
-      if (home.newFolder) setFolders((prev) => [...prev, home.newFolder!]);
-      setNotes((prev) => prev.map((n) => (n.id === item.id ? { ...n, ...cleared, folderId: home.folderId, lockId: home.lockId } : n)));
-    } else if (item.type === 'folder') setFolders((prev) => prev.map((f) => (f.id === item.id ? { ...f, ...cleared, parentId: back(f.archivedFrom) } : f)));
+    const placer = sealedPlacer(folders);
+    const noteHomes = new Map<string, { folderId: string | null; lockId?: string }>();
+    for (const item of items) {
+      const note = item.type === 'note' ? notes.find((n) => n.id === item.id) : undefined;
+      if (note) noteHomes.set(note.id, note.sealed ? placer.home(back(note.archivedFrom), note.lockId, note.archivedLock) : { folderId: back(note.archivedFrom), lockId: note.lockId });
+    }
+    const folderIds = new Set(items.filter((i) => i.type === 'folder').map((i) => i.id));
+    setFolders((prev) => [...prev.map((f) => (folderIds.has(f.id) ? { ...f, ...cleared, parentId: back(f.archivedFrom) } : f)), ...placer.made()]);
+    setNotes((prev) => prev.map((n) => {
+      const home = noteHomes.get(n.id);
+      return home ? { ...n, ...cleared, folderId: home.folderId, lockId: home.lockId } : n;
+    }));
+  }
+
+  /** Moves archived items to the Trash, each folder with everything in it. */
+  function deleteArchived(items: ItemRef[]) {
+    const noteIds = new Set(items.filter((i) => i.type === 'note').map((i) => i.id));
+    const folderIds = new Set<string>();
+    const entries: BinnedFolder[] = [];
+    for (const item of items) {
+      const folder = item.type === 'folder' && folders.find((f) => f.id === item.id);
+      if (!folder) continue;
+      const contents = contentsOf(item.id);
+      contents.folderIds.forEach((id) => folderIds.add(id));
+      contents.noteIds.forEach((id) => noteIds.add(id));
+      const below = folders.filter((f) => contents.folderIds.has(f.id) && f.id !== item.id);
+      entries.push({ folders: [folder, ...below], noteIds: [...contents.noteIds], deletedAt: -firstOrder() });
+    }
+    if (entries.length) setBinFolders((prev) => [...prev, ...entries]);
+    setNotes((prev) => prev.filter((n) => !noteIds.has(n.id)));
+    setFolders((prev) => prev.filter((f) => !folderIds.has(f.id)));
+  }
+
+  /** Puts notes and folders back from the Trash; notes deleted from a folder restored alongside go back into it. */
+  function restoreFromTrash(loose: RestoredNote[], binned: { entry: BinnedFolder; notes: RestoredNote[] }[]) {
+    const present = new Set(folders.map((f) => f.id));
+    const coming = new Set(binned.flatMap((b) => b.entry.folders.map((f) => f.id)));
+    const backFolders = binned.flatMap(({ entry }) => {
+      const [top, ...below] = entry.folders;
+      const parentOk = top.parentId && ((present.has(top.parentId) && !archivedFolderIds.has(top.parentId)) || coming.has(top.parentId));
+      return [{ ...top, parentId: parentOk ? top.parentId : null, order: firstOrder() }, ...below].filter((f) => !present.has(f.id));
+    });
+    const all = [...folders, ...backFolders];
+    const ids = new Set(all.map((f) => f.id));
+    const usable = (id: string | null) => (id && ids.has(id) && !archivedFolderIds.has(id) ? id : null);
+    // Encrypted notes need their lock: it came back with a folder, is still here, or gets a new folder.
+    const placer = sealedPlacer(all);
+    const placed = [...loose, ...binned.flatMap((b) => b.notes)].map(({ lock, ...n }) => {
+      const home = n.sealed ? placer.home(usable(n.folderId), n.lockId, lock) : { folderId: usable(n.folderId), lockId: undefined };
+      return { ...n, folderId: home.folderId, lockId: home.lockId, content: n.sealed ? '' : n.content, updatedAt: Date.now(), order: firstOrder() };
+    });
+    setFolders((prev) => [...prev, ...backFolders, ...placer.made()]);
+    setNotes((prev) => [...placed, ...prev]);
+    const restoredTops = new Set(binned.map((b) => b.entry.folders[0].id));
+    setBinFolders((prev) => prev.filter((b) => !restoredTops.has(b.folders[0].id)));
+    setTrashOpen(false);
+    if (loose.length === 1 && binned.length === 0) {
+      setActiveId(placed[0].id);
+      // A restored encrypted note opens with its folder's PIN.
+      const lockId = placed[0].lockId;
+      if (lockId && store.lockState(lockId) !== 'open') setPinPrompt({ folderId: lockId, mode: 'unlock' });
+    }
   }
 
   /** Anything not already archived can be archived; notes from a locked folder stay encrypted (see noteLockOf). */
@@ -316,20 +372,29 @@ function App() {
     !archivedFolderIds.has(item.type === 'folder' ? (folders.find((f) => f.id === item.id)?.parentId ?? '') : (notes.find((n) => n.id === item.id)?.folderId ?? ''));
 
   /**
-   * Where a restored encrypted note can go so its PIN still opens it: `wanted` if that's under its lock,
-   * else its locked folder, else (that folder is gone or no longer has that lock) a new folder with the lock
-   * it was saved with, which the same PIN opens.
+   * Finds where restored encrypted notes can go so their PIN still opens them: `wanted` if that's under the
+   * note's lock, else its locked folder, else (that folder is gone or no longer has that lock) a new folder
+   * with the lock it was saved with, which the same PIN opens. Notes with the same lost lock share one new folder.
    */
-  function homeForSealed(wanted: string | null, lockId: string | undefined, lock: FolderLock | undefined): { folderId: string | null; lockId?: string; newFolder?: Folder } {
-    if (!lockId) return { folderId: wanted };
-    const lockFolder = folders.find((f) => f.id === lockId && f.lock && (!lock || f.lock.salt === lock.salt));
-    if (lockFolder && !archivedFolderIds.has(lockFolder.id)) {
-      return { folderId: wanted && lockedFolderOf(folders, wanted) === lockId ? wanted : lockId, lockId };
-    }
-    if (!lock) return { folderId: wanted, lockId };
-    const order = firstOrder();
-    const id = crypto.randomUUID();
-    return { folderId: id, lockId: id, newFolder: { id, name: 'Restored locked notes', parentId: null, createdAt: -order, order, lock } };
+  function sealedPlacer(all: Folder[]) {
+    const made = new Map<string, Folder>();
+    const home = (wanted: string | null, lockId: string | undefined, lock: FolderLock | undefined): { folderId: string | null; lockId?: string } => {
+      if (!lockId) return { folderId: wanted };
+      const lockFolder = all.find((f) => f.id === lockId && f.lock && (!lock || f.lock.salt === lock.salt));
+      if (lockFolder && !archivedFolderIds.has(lockFolder.id)) {
+        return { folderId: wanted && lockedFolderOf(all, wanted) === lockId ? wanted : lockId, lockId };
+      }
+      if (!lock) return { folderId: wanted, lockId };
+      let folder = made.get(lockId);
+      if (!folder) {
+        const order = firstOrder();
+        const id = crypto.randomUUID();
+        folder = { id, name: 'Restored locked notes', parentId: null, createdAt: -order, order, lock };
+        made.set(lockId, folder);
+      }
+      return { folderId: folder.id, lockId: folder.id };
+    };
+    return { home, made: () => [...made.values()] };
   }
 
   const prompt = pendingDelete && deletePrompt(pendingDelete);
@@ -379,47 +444,18 @@ function App() {
           binFolders={binFolders}
           lockState={store.lockState}
           onUnarchive={unarchive}
-          onDeleteArchived={(item) => {
-            setTrashOpen(false);
-            setPendingDelete(item);
+          onDeleteArchived={(items) => {
+            // One item gets the usual delete prompt (with Archive's folder choices); several go to the Trash whole.
+            if (items.length === 1) {
+              setTrashOpen(false);
+              setPendingDelete(items[0]);
+            } else deleteArchived(items);
           }}
           onClose={closeTrash}
-          onRestoreFolder={(entry, restoredNotes) => {
-            const [top, ...below] = entry.folders;
-            const parentId = top.parentId && folders.some((f) => f.id === top.parentId) ? top.parentId : null;
-            const present = new Set(folders.map((f) => f.id));
-            const back = [{ ...top, parentId, order: firstOrder() }, ...below].filter((f) => !present.has(f.id));
-            setFolders((prev) => [...prev, ...back]);
-            const restoredIds = new Set(back.map((f) => f.id).concat([...present]));
-            // Encrypted notes need their lock: it came back with the folder, is still here, or gets a new folder.
-            const locks = new Map([...folders, ...back].filter((f) => f.lock).map((f) => [f.id, f.lock!]));
-            const made = new Map<string, Folder>();
-            const placed = restoredNotes.map(({ lock, ...n }) => {
-              const folderId = n.folderId && restoredIds.has(n.folderId) ? n.folderId : null;
-              if (!n.sealed || !n.lockId || locks.get(n.lockId)?.salt === (lock ?? locks.get(n.lockId))?.salt) return { ...n, folderId };
-              const home = made.get(n.lockId) ?? homeForSealed(null, n.lockId, lock).newFolder;
-              if (!home) return { ...n, folderId };
-              made.set(n.lockId, home);
-              return { ...n, folderId: home.id, lockId: home.id };
-            });
-            setFolders((prev) => [...prev, ...made.values()]);
-            setNotes((prev) => [
-              ...placed.map((n) => ({ ...n, content: n.sealed ? '' : n.content, updatedAt: Date.now(), order: firstOrder() })),
-              ...prev,
-            ]);
-            setBinFolders((prev) => prev.filter((b) => b !== entry && b.folders[0].id !== top.id));
-            setTrashOpen(false);
-          }}
-          onForgetFolder={(entry) => setBinFolders((prev) => prev.filter((b) => b.folders[0].id !== entry.folders[0].id))}
-          onRestore={({ lock, ...restored }) => {
-            const wanted = restored.folderId && folders.some((f) => f.id === restored.folderId) && !archivedFolderIds.has(restored.folderId) ? restored.folderId : null;
-            const home = restored.sealed ? homeForSealed(wanted, restored.lockId, lock) : { folderId: wanted, lockId: undefined };
-            if (home.newFolder) setFolders((prev) => [...prev, home.newFolder!]);
-            setNotes((prev) => [{ ...restored, folderId: home.folderId, lockId: home.lockId, updatedAt: Date.now(), order: firstOrder() }, ...prev]);
-            setActiveId(restored.id);
-            setTrashOpen(false);
-            // A restored encrypted note opens with its folder's PIN.
-            if (home.lockId && store.lockState(home.lockId) !== 'open') setPinPrompt({ folderId: home.lockId, mode: 'unlock' });
+          onRestore={restoreFromTrash}
+          onForgetFolders={(entries) => {
+            const gone = new Set(entries.map((e) => e.folders[0].id));
+            setBinFolders((prev) => prev.filter((b) => !gone.has(b.folders[0].id)));
           }}
         />
       )}
