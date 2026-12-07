@@ -1129,6 +1129,17 @@ body.resizing {
 
 /* Storage settings and sync status */
 .settings-text { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+/* A section title with a "?" that shows more about it. */
+.settings-title { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.settings-title h3 { margin: 0; }
+.settings-help-btn {
+  display: inline-flex; padding: 2px; border: none; border-radius: 50%;
+  background: none; color: var(--text-muted); cursor: pointer;
+}
+.settings-help-btn .icon { width: 15px; height: 15px; }
+.settings-help-btn.open { color: var(--accent); }
+@media (hover: hover) { .settings-help-btn:hover { color: var(--text); } }
+.settings-help { padding: 8px 10px; border-radius: 6px; background: var(--bg-hover); }
 .settings-text code { font-size: 12px; background: var(--code-bg); padding: 1px 4px; border-radius: 4px; }
 .settings-status { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
 .settings-status.error { color: var(--danger); }

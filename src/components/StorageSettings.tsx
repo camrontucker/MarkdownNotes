@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CLOUD_PROVIDERS } from '../sync/cloudProviders';
 import { cloudAvailable } from '../sync/oauth';
 import { describeSync, type Sync } from '../useSync';
@@ -9,14 +10,30 @@ export function StorageSettings({ sync }: { sync: Sync }) {
   const { status, kind } = sync;
   const connected = kind !== null;
   const cloudOk = cloudAvailable();
+  const [help, setHelp] = useState(false);
 
   return (
     <section className="settings-section" id="settings-storage">
-      <h3>Storage</h3>
-      <p className="settings-text">
-        Notes are always saved in this browser. To keep them in your own storage too, and share them between devices,
-        connect one of these. The app keeps a single <code>{sync.fileName}</code> file there up to date.
-      </p>
+      <div className="settings-title">
+        <h3>Storage</h3>
+        <button
+          className={`settings-help-btn ${help ? 'open' : ''}`}
+          title="About storage"
+          aria-expanded={help}
+          aria-controls="storage-help"
+          onClick={() => setHelp((h) => !h)}
+        >
+          <Icon name="help" />
+        </button>
+      </div>
+      {help ? (
+        <p className="settings-text settings-help" id="storage-help">
+          Notes are always saved in this browser. To keep them in your own storage too, and share them between devices,
+          connect one of these. The app keeps a single <code>{sync.fileName}</code> file there up to date.
+        </p>
+      ) : (
+        !connected && <p className="settings-text">Sync to your own storage to use notes on other devices.</p>
+      )}
       <p className={`settings-status ${status.state}`}>
         <ProviderIcon kind={kind} />
         {describeSync(status)}
