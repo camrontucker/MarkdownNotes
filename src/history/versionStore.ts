@@ -107,6 +107,55 @@ export async function rekeySealedVersions(lockId: string, reseal: (sealed: strin
   await Promise.all(redone.filter((v) => v !== null).map((v) => request(s.put(v))));
 }
 
+/**
+ * After a folder's PIN is removed: its deleted notes kept encrypted become plain text, like its notes,
+ * so a later PIN can encrypt them again (see sealDeletedVersions). `open` decrypts with the folder's key.
+ */
+export async function openSealedVersions(lockId: string, open: (sealed: string) => Promise<{ content: string; title?: string }>) {
+  const all = await request<Version[]>((await store('readonly')).getAll());
+  const opened = await Promise.all(
+    all
+      .filter((v) => v.sealed && v.lockId === lockId)
+      .map((v) =>
+        open(v.sealed!).then(
+          ({ content, title }): Version => ({ ...v, content, title: v.noteType ? title : undefined, sealed: undefined, lockId: undefined, lock: undefined }),
+          () => null
+        )
+      )
+  );
+  const s = await store('readwrite');
+  await Promise.all(opened.filter((v) => v !== null).map((v) => request(s.put(v))));
+}
+
+/**
+ * When a folder gets a PIN: deleted notes (not in `live`) that were last in it and are kept as plain text
+ * are encrypted with `seal`, and their older plain versions are removed, as for the folder's own notes.
+ */
+export async function sealDeletedVersions(
+  wasInFolder: (folderId: string | null) => boolean,
+  live: Set<string>,
+  seal: (secret: { content: string; title?: string }) => Promise<string>,
+  lockId: string,
+  lock: FolderLock
+) {
+  const all = await request<Version[]>((await store('readonly')).getAll());
+  const byNote = new Map<string, Version[]>();
+  for (const v of all) if (!live.has(v.noteId)) byNote.set(v.noteId, [...(byNote.get(v.noteId) ?? []), v]);
+  const writes: { put: Version; remove: number[] }[] = [];
+  for (const versions of byNote.values()) {
+    const last = versions.reduce((a, b) => (b.at > a.at ? b : a));
+    if (!last.deletedFrom || last.sealed || !wasInFolder(last.deletedFrom.folderId)) continue;
+    const sealed = await seal({ content: last.content, title: last.title });
+    writes.push({
+      put: { ...last, content: '', title: undefined, sealed, lockId, lock },
+      remove: versions.filter((v) => v !== last).map((v) => v.id!),
+    });
+  }
+  if (!writes.length) return;
+  const s = await store('readwrite');
+  await Promise.all(writes.flatMap((w) => [request(s.put(w.put)), ...w.remove.map((id) => request(s.delete(id)))]));
+}
+
 /** Permanently removes every version of a note. */
 export async function deleteHistory(noteId: string) {
   const s = await store('readwrite');

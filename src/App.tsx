@@ -547,10 +547,10 @@ function App() {
       {pendingUnlock && (
         <ConfirmDialog
           message={`Remove the PIN from "${folders.find((f) => f.id === pendingUnlock)?.name ?? ''}"?`}
-          detail="Its notes are no longer encrypted, and anyone using this browser can open them."
+          detail="Its notes, including those archived from it and in the Trash, are no longer encrypted, and anyone using this browser can open them. Locking it again encrypts them all with the new PIN."
           confirmLabel="Remove PIN"
           onConfirm={() => {
-            store.removeLock(pendingUnlock);
+            void store.removeLock(pendingUnlock);
             setPendingUnlock(null);
           }}
           onCancel={cancelRemoveLock}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
-import { deleteHistory, rekeySealedVersions } from './history/versionStore';
+import { deleteHistory, openSealedVersions, rekeySealedVersions, sealDeletedVersions } from './history/versionStore';
 import { useStoredList } from './storage';
-import { ARCHIVE_ID, type Folder, type Note, type Tombstones } from './types';
+import { ARCHIVE_ID, type Folder, type FolderLock, type Note, type Tombstones } from './types';
 import { createLock, openLock, openNote, sealNote, secretOf } from './vault';
 
 const TOMBSTONES_KEY = 'mdnotes.deleted.v1';
@@ -258,6 +258,18 @@ export function useNotesStore(seed: () => Note[]) {
     [setNotesRaw]
   );
 
+  /** Encrypts the folder's deleted notes kept in plain text (from before it had this PIN) with its key. */
+  const sealTrash = useCallback(async (folderId: string, key: CryptoKey, lock: FolderLock) => {
+    const { notes: current, folders: currentFolders } = latest.current;
+    await sealDeletedVersions(
+      (from) => lockedFolderOf(currentFolders, from) === folderId,
+      new Set(current.map((n) => n.id)),
+      (secret) => sealNote(key, secret),
+      folderId,
+      lock
+    ).catch(() => undefined);
+  }, []);
+
   /** Locks a folder with a new PIN; its notes are sealed and their saved history removed. */
   const addLock = useCallback(
     async (folderId: string, pin: string) => {
@@ -268,8 +280,9 @@ export function useNotesStore(seed: () => Note[]) {
       await closeFolder(folderId, key);
       // Earlier versions are kept in plain text in this browser's history, so they go.
       await Promise.all(inside.map((n) => deleteHistory(n.id).catch(() => undefined)));
+      await sealTrash(folderId, key, lock);
     },
-    [closeFolder, setFolders]
+    [closeFolder, setFolders, sealTrash]
   );
 
   /** Opens a locked folder; false for a wrong PIN. */
@@ -315,9 +328,10 @@ export function useNotesStore(seed: () => Note[]) {
       );
       latest.current = { ...latest.current, folders: withLock };
       await rekeySealedVersions(folderId, async (sealed) => sealNote(key, await openNote(oldKey, sealed)), lock).catch(() => undefined);
+      await sealTrash(folderId, key, lock);
       return true;
     },
-    [setFolders, setNotesRaw]
+    [setFolders, setNotesRaw, sealTrash]
   );
 
   // A PIN changed on another device (a new lock synced here) closes the folder: its notes now need the new PIN.
@@ -343,9 +357,16 @@ export function useNotesStore(seed: () => Note[]) {
     await Promise.all([...latest.current.keys].map(([id, key]) => closeFolder(id, key)));
   }, [closeFolder]);
 
-  /** Removes an open folder's lock; its notes go back to plain text. */
+  /**
+   * Removes an open folder's lock; its notes go back to plain text, and so do its notes in the Trash
+   * (while its key is still here), so a later PIN encrypts them all again.
+   */
   const removeLock = useCallback(
-    (folderId: string) => setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, lock: undefined } : f))),
+    async (folderId: string) => {
+      const key = latest.current.keys.get(folderId);
+      setFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, lock: undefined } : f)));
+      if (key) await openSealedVersions(folderId, (sealed) => openNote(key, sealed)).catch(() => undefined);
+    },
     [setFolders]
   );
 
