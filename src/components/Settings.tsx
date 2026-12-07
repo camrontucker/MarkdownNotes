@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIAGRAM_STYLES } from '../mermaidRender';
 import { fontByName, installedFonts, type FontKind } from '../previewFonts';
 import type { Sync } from '../useSync';
@@ -36,7 +36,39 @@ export function SettingsButton({ settings, sync, className = '' }: { settings: S
 function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: Sync; onClose: () => void }) {
   const { themeChoice, setThemeChoice, fontSize, setFontSize, lineHeight, setLineHeight, setTrialFont, reset } = settings;
 
+  // All sections are on one scrolling page; the nav jumps to a section and marks the one being read.
   const [current, setCurrent] = useState<string>(SECTIONS[0].id);
+  const panelRef = useRef<HTMLElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  // While a nav jump scrolls, the section passed on the way isn't marked.
+  const jumping = useRef<string | null>(null);
+
+  const sectionTop = (id: string) => {
+    const section = document.getElementById(id);
+    return section ? section.offsetTop - (topRef.current?.offsetHeight ?? 0) : 0;
+  };
+
+  function jumpTo(id: string) {
+    const panel = panelRef.current;
+    if (!panel) return;
+    setCurrent(id);
+    const target = Math.min(sectionTop(id), panel.scrollHeight - panel.clientHeight);
+    jumping.current = Math.abs(panel.scrollTop - target) < 1 ? null : id;
+    panel.scrollTo({ top: target, behavior: 'smooth' });
+  }
+
+  function onScroll() {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const atBottom = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 2;
+    if (jumping.current) {
+      if (Math.abs(panel.scrollTop - sectionTop(jumping.current)) < 2 || atBottom) jumping.current = null;
+      return;
+    }
+    // The last section that has reached the top; at the very bottom, the last section.
+    const reached = SECTIONS.filter((s) => sectionTop(s.id) <= panel.scrollTop + 8);
+    setCurrent(atBottom ? SECTIONS[SECTIONS.length - 1].id : (reached.pop() ?? SECTIONS[0]).id);
+  }
 
   useEffect(() => {
     const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -50,8 +82,8 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
   return (
     <>
       <div className="settings-backdrop" onMouseDown={onClose} />
-      <aside className="settings-panel" aria-label="Settings">
-        <div className="settings-top">
+      <aside className="settings-panel" aria-label="Settings" ref={panelRef} onScroll={onScroll} onWheel={() => (jumping.current = null)} onTouchStart={() => (jumping.current = null)}>
+        <div className="settings-top" ref={topRef}>
           <header className="settings-header">
             <h2>Settings</h2>
             <button className="square-btn" title="Close settings" onClick={onClose}>
@@ -63,8 +95,8 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
               <button
                 key={s.id}
                 className={current === s.id ? 'selected' : ''}
-                aria-pressed={current === s.id}
-                onClick={() => setCurrent(s.id)}
+                aria-current={current === s.id ? 'true' : undefined}
+                onClick={() => jumpTo(s.id)}
               >
                 <Icon name={s.icon} />
                 {s.label}
@@ -73,9 +105,8 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
           </nav>
         </div>
 
-        {current === 'settings-storage' && <StorageSettings sync={sync} />}
+        <StorageSettings sync={sync} />
 
-        {current === 'settings-appearance' && (
         <section className="settings-section" id="settings-appearance">
           <div className="settings-heading">
             <h3>Appearance</h3>
@@ -133,7 +164,6 @@ function SettingsPanel({ settings, sync, onClose }: { settings: Settings; sync: 
             <output>{lineHeight.toFixed(2)}</output>
           </label>
         </section>
-        )}
       </aside>
     </>
   );

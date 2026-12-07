@@ -1529,7 +1529,6 @@ body.resizing {
 .settings-nav button:hover { background: var(--bg-hover); color: var(--text); }
 .settings-nav button.selected { background: var(--bg-active); color: var(--accent); }
 .settings-nav .icon { width: 15px; height: 15px; }
-.settings-section { scroll-margin-top: 100px; }
 
 /* The nav fills the visible screen (dvh: phones' address bars don't push the bottom off-screen);
    its list scrolls inside it so the settings gear stays pinned at the bottom. */
