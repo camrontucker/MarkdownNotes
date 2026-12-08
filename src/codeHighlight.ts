@@ -9,11 +9,28 @@ import { classHighlighter, highlightCode } from '@lezer/highlight';
  */
 export const codeLanguages = languages;
 
-/** The language named by a preview code element's class (language-xyz), if it's one we know. */
+/** The name after a code block's fence, from its class (language-xyz). */
+const nameOf = (code: HTMLElement) => /(?:^|\s)language-(\S+)/.exec(code.className)?.[1];
+
+/** The language named by a preview code element's class, if it's one we know. */
 function languageOf(code: HTMLElement) {
   if (code.closest('.md-mermaid')) return null;
-  const name = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1];
+  const name = nameOf(code);
   return name ? LanguageDescription.matchLanguageName(codeLanguages, name, true) : null;
+}
+
+/**
+ * Shows the block's language in its corner (data-lang, drawn by CSS so it isn't part of the text):
+ * the language's proper name, or the name as written when it isn't one we know.
+ */
+function label(code: HTMLElement) {
+  const pre = code.parentElement;
+  if (pre?.tagName !== 'PRE' || code.closest('.md-mermaid')) return;
+  const name = nameOf(code);
+  const shown = name ? (languageOf(code)?.name ?? name) : '';
+  if (shown) {
+    if (pre.dataset.lang !== shown) pre.dataset.lang = shown;
+  } else delete pre.dataset.lang;
 }
 
 /** Replaces a code element's contents with colored spans (tok-* classes, styled in App.css). */
@@ -38,6 +55,7 @@ function color(code: HTMLElement, support: LanguageSupport) {
 
 /** Colors the code blocks in a freshly rendered preview. */
 export async function highlightCodeBlocks(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('pre > code').forEach(label);
   for (const code of root.querySelectorAll<HTMLElement>('pre > code[class*="language-"]')) {
     const language = languageOf(code);
     if (!language) continue;
@@ -81,6 +99,7 @@ export function recolorAtCaret(root: HTMLElement) {
   const node = getSelection()?.focusNode;
   const code = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('pre > code');
   if (!code || !root.contains(code)) return;
+  label(code);
   const language = languageOf(code);
   if (!language) return;
   const apply = (support: LanguageSupport) => {

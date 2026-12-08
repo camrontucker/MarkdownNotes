@@ -755,6 +755,18 @@ body.resizing {
   overflow-x: auto;
 }
 
+/* The code block's language, in its top corner; it makes way for the copy button on hover. */
+.markdown-preview pre[data-lang] { position: relative; }
+.markdown-preview pre[data-lang] > code { padding-top: 22px; }
+.markdown-preview pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute; top: 5px; right: 10px;
+  font: 600 10px/1 system-ui, sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-muted); pointer-events: none; user-select: none;
+  transition: opacity 0.15s;
+}
+.markdown-preview pre[data-lang]:hover::before { opacity: 0; }
+
 /* Code block coloring in the preview (see codeHighlight.ts), in GitHub's light and dark colors. */
 .markdown-preview pre code {
   --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-number: #0550ae; --tok-comment: #6e7781;
