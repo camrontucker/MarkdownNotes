@@ -26,7 +26,7 @@ import { Toolbar } from './Toolbar';
 import { useMobileLock } from '../useMobileLock';
 import { useMobilePane } from '../mobilePane';
 import { openExternal } from '../native';
-import { codeLanguages, highlightCodeBlocks } from '../codeHighlight';
+import { codeLanguages, highlightCodeBlocks, recolorAtCaret } from '../codeHighlight';
 
 interface EditorProps {
   content: string;
@@ -538,6 +538,8 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   if (locked) return;
                   autoFormatOnInput(e.currentTarget, e.nativeEvent as InputEvent);
                   syncFromPreview();
+                  // Color code as it's typed (not mid-way through an accented or IME character).
+                  if (!(e.nativeEvent as InputEvent).isComposing) recolorAtCaret(e.currentTarget);
                 }}
                 onKeyDown={(e) => {
                   // The keys move the caret: the one from before the last tap elsewhere is out of date.
@@ -546,12 +548,14 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && autoFormatOnBackspace()) {
                     e.preventDefault();
                     syncFromPreview();
+                    recolorAtCaret(e.currentTarget);
                     return;
                   }
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     if (autoFormatOnEnter(e.currentTarget) || handleEnter(e.currentTarget)) {
                       e.preventDefault();
                       syncFromPreview();
+                      recolorAtCaret(e.currentTarget);
                     }
                     return;
                   }

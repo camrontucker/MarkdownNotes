@@ -16,6 +16,23 @@ function placeCaretAtStart(element: HTMLElement) {
 }
 
 /**
+ * A line break in a code block. Inserted by hand: the browser's own (even for insertText "\n") splits the
+ * code element in two, which then saves as two blocks.
+ */
+function newLineInCode(range: Range, pre: HTMLElement) {
+  range.deleteContents();
+  const code = pre.querySelector('code') ?? pre;
+  const after = document.createRange();
+  after.selectNodeContents(code);
+  after.setStart(range.endContainer, range.endOffset);
+  // A newline at the very end of a block doesn't show, so a second one holds the new empty line.
+  const atEnd = after.toString() === '';
+  const text = document.createTextNode(atEnd ? '\n\n' : '\n');
+  range.insertNode(text);
+  getSelection()?.collapse(text, 1);
+}
+
+/**
  * Enter in the preview, made to behave like a new line in the markdown editor: the text after the
  * caret moves into a new plain paragraph, rather than the browser cloning the heading, badge or
  * other element the caret is in. Lists keep the browser's own behaviour (a new item), code blocks
@@ -29,7 +46,7 @@ export function handleEnter(preview: HTMLElement): boolean {
   if (!at || !preview.contains(at) || at.closest('li')) return false;
 
   if (at.closest('pre')) {
-    document.execCommand('insertText', false, '\n');
+    newLineInCode(range, at.closest('pre')!);
     return true;
   }
   // A line break can't exist in a table cell or an expand's one-line title.
