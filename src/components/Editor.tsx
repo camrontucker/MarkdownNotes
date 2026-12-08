@@ -26,6 +26,7 @@ import { Toolbar } from './Toolbar';
 import { useMobileLock } from '../useMobileLock';
 import { useMobilePane } from '../mobilePane';
 import { openExternal } from '../native';
+import { codeLanguages, highlightCodeBlocks } from '../codeHighlight';
 
 interface EditorProps {
   content: string;
@@ -160,6 +161,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     if (preview && (document.activeElement !== preview || returnToPreview.current || previewOriginal.current)) {
       preview.innerHTML = html;
       void renderMermaid(preview, theme, diagramStyle);
+      void highlightCodeBlocks(preview);
     }
     // After a toolbar command started from the preview, hand the caret back to it.
     const view = editorRef.current?.view;
@@ -227,7 +229,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
       if (!previewOriginal.current) setMarks(marksInSource(update.state));
     });
     const shortcuts = Prec.high(keymap.of(Object.entries(SHORTCUTS).map(([key, run]) => ({ key: `Mod-${key}`, run: (view: EditorView) => (run(view), true) }))));
-    return [markdown(), editorTheme, EditorView.lineWrapping, extendedHighlighting, cursorTracker, shortcuts];
+    return [markdown({ codeLanguages }), editorTheme, EditorView.lineWrapping, extendedHighlighting, cursorTracker, shortcuts];
   }, []);
 
   /** Puts the text back as it was before a hover preview. */
@@ -507,6 +509,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
                   if (range) lastPreviewCaret.current = range;
                   previewRef.current.innerHTML = html;
                   void renderMermaid(previewRef.current, theme, diagramStyle);
+                  void highlightCodeBlocks(previewRef.current);
                 }}
                 onClick={(e) => {
                   const target = e.target as HTMLElement;

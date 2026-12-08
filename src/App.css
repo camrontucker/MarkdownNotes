@@ -755,6 +755,28 @@ body.resizing {
   overflow-x: auto;
 }
 
+/* Code block coloring in the preview (see codeHighlight.ts), in GitHub's light and dark colors. */
+.markdown-preview pre code {
+  --tok-keyword: #cf222e; --tok-string: #0a3069; --tok-number: #0550ae; --tok-comment: #6e7781;
+  --tok-type: #953800; --tok-def: #8250df; --tok-property: #0550ae; --tok-tag: #116329;
+}
+:root[data-theme='dark'] .markdown-preview pre code {
+  --tok-keyword: #ff7b72; --tok-string: #a5d6ff; --tok-number: #79c0ff; --tok-comment: #8b949e;
+  --tok-type: #ffa657; --tok-def: #d2a8ff; --tok-property: #79c0ff; --tok-tag: #7ee787;
+}
+.tok-keyword, .tok-operator.tok-keyword { color: var(--tok-keyword); }
+.tok-string, .tok-string2, .tok-url, .tok-inserted { color: var(--tok-string); }
+.tok-number, .tok-bool, .tok-atom, .tok-literal { color: var(--tok-number); }
+.tok-comment, .tok-meta { color: var(--tok-comment); font-style: italic; }
+.tok-typeName, .tok-className, .tok-namespace, .tok-macroName { color: var(--tok-type); }
+.tok-definition, .tok-function, .tok-labelName { color: var(--tok-def); }
+.tok-propertyName { color: var(--tok-property); }
+.tok-tagName, .tok-attributeName, .tok-heading { color: var(--tok-tag); }
+.tok-deleted, .tok-invalid { color: var(--tok-keyword); }
+.tok-strong, .tok-heading { font-weight: 600; }
+.tok-emphasis { font-style: italic; }
+.tok-strikethrough { text-decoration: line-through; }
+
 .markdown-preview blockquote {
   border-left: 4px solid var(--border);
   margin-left: 0;
