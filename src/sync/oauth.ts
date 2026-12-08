@@ -12,6 +12,8 @@ import { HOSTED_URL, isNativeApp } from '../native';
 
 const CHANNEL = 'mdnotes-oauth';
 const PENDING_KEY = 'mdnotes.oauth.pending';
+/** The same, for a quiet renewal in a hidden frame (signInFrame), which can overlap a popup sign-in. */
+const FRAME_KEY = 'mdnotes.oauth.frame';
 const APP_STATE = 'app.';
 const APP_RETURN = 'mdnotes://signin';
 
@@ -51,7 +53,10 @@ export function completeSignInPopup(): boolean {
     forwardToApp();
     return true;
   }
-  if (!state || state !== localStorage.getItem(PENDING_KEY)) return false;
+  const expected = state === localStorage.getItem(PENDING_KEY) || state === localStorage.getItem(FRAME_KEY);
+  // A sign-in answer in a frame is a quiet renewal's, even one no longer awaited: never start the app inside it.
+  if (state && !expected && window.parent !== window) return true;
+  if (!state || !expected) return false;
   const channel = new BroadcastChannel(CHANNEL);
   channel.postMessage({ state, url: location.href });
   channel.close();
@@ -102,27 +107,16 @@ async function signInNative(authorizeUrl: URL, state: string): Promise<URLSearch
   });
 }
 
-/** Opens `authorizeUrl` (with `state` set) in a popup and resolves with the returned parameters. */
-export function signInPopup(authorizeUrl: URL): Promise<URLSearchParams> {
-  if (isNativeApp) {
-    const state = APP_STATE + randomString();
-    authorizeUrl.searchParams.set('state', state);
-    return signInNative(authorizeUrl, state);
-  }
-  const state = randomString();
-  authorizeUrl.searchParams.set('state', state);
-  localStorage.setItem(PENDING_KEY, state);
-  const popup = window.open(authorizeUrl, 'mdnotes-signin', 'width=520,height=680');
-  if (!popup) return Promise.reject(new Error('The sign-in window was blocked. Allow popups for this site and try again.'));
-
+/** Waits for the page that `state`'s sign-in returns to (see completeSignInPopup) to hand back its parameters. */
+function awaitReturn(state: string, timeoutMs: number, cleanup: () => void): Promise<URLSearchParams> {
   return new Promise((resolve, reject) => {
     const channel = new BroadcastChannel(CHANNEL);
     // Providers can cut the link to the popup, so there's no reliable "closed" signal; give up after a while.
-    const timeout = setTimeout(() => finish(() => reject(new Error('Sign-in timed out.'))), 5 * 60_000);
+    const timeout = setTimeout(() => finish(() => reject(new Error('Sign-in timed out.'))), timeoutMs);
     function finish(done: () => void) {
       clearTimeout(timeout);
       channel.close();
-      localStorage.removeItem(PENDING_KEY);
+      cleanup();
       done();
     }
     channel.onmessage = (e: MessageEvent<{ state: string; url: string }>) => {
@@ -133,6 +127,55 @@ export function signInPopup(authorizeUrl: URL): Promise<URLSearchParams> {
     };
   });
 }
+
+/**
+ * Opens `authorizeUrl` (with `state` set) in a popup and resolves with the returned parameters.
+ * `quick`: a sign-in that shows no screens (prompt=none), so it gives up sooner.
+ */
+export function signInPopup(authorizeUrl: URL, quick = false): Promise<URLSearchParams> {
+  if (isNativeApp) {
+    const state = APP_STATE + randomString();
+    authorizeUrl.searchParams.set('state', state);
+    return signInNative(authorizeUrl, state);
+  }
+  const state = randomString();
+  authorizeUrl.searchParams.set('state', state);
+  localStorage.setItem(PENDING_KEY, state);
+  const popup = window.open(authorizeUrl, 'mdnotes-signin', quick ? 'width=420,height=300' : 'width=520,height=680');
+  if (!popup) {
+    localStorage.removeItem(PENDING_KEY);
+    return Promise.reject(new Error('The sign-in window was blocked. Allow popups for this site and try again.'));
+  }
+  // A later sign-in may have taken over the window (same name): leave its pending state alone.
+  return awaitReturn(state, quick ? 30_000 : 5 * 60_000, () => localStorage.getItem(PENDING_KEY) === state && localStorage.removeItem(PENDING_KEY));
+}
+
+/**
+ * A sign-in that shows no screens (prompt=none), run in a hidden frame: no click needed and nothing appears.
+ * It works only where the browser lets the frame see the provider's sign-in cookies (Chrome and Edge do by
+ * default; Safari, Firefox and the phone apps don't), otherwise the provider answers that it needs the user.
+ */
+export function signInFrame(authorizeUrl: URL): Promise<URLSearchParams> {
+  if (isNativeApp) return Promise.reject(new Error('Not available in the app.'));
+  // One at a time: a second request joins the one under way (it keeps a single state, see FRAME_KEY).
+  if (frameSignIn) return frameSignIn;
+  const state = randomString();
+  authorizeUrl.searchParams.set('state', state);
+  localStorage.setItem(FRAME_KEY, state);
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  frame.setAttribute('aria-hidden', 'true');
+  frame.src = authorizeUrl.toString();
+  document.body.append(frame);
+  frameSignIn = awaitReturn(state, 20_000, () => {
+    frame.remove();
+    localStorage.removeItem(FRAME_KEY);
+    frameSignIn = null;
+  });
+  return frameSignIn;
+}
+
+let frameSignIn: Promise<URLSearchParams> | null = null;
 
 /** POSTs a form to a token endpoint and returns the JSON, or throws the provider's error. */
 export async function tokenRequest(url: string, form: Record<string, string>) {

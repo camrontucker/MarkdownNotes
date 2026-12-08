@@ -16,6 +16,8 @@ import type { Folder, Note, Tombstones } from './types';
 const POLL_MS = 15_000;
 const SAVE_DELAY_MS = 1_000;
 const EXPIRY_WARNING_MS = 5 * 60_000;
+/** How long before a sign-in that can't renew itself runs out it's renewed quietly. */
+const RENEW_BEFORE_MS = 10 * 60_000;
 /** Which storage is chosen: 'folder' or a cloud provider id. */
 const KIND_KEY = 'mdnotes.sync.kind';
 
@@ -157,6 +159,40 @@ export function useSync(store: Store) {
     const timer = setInterval(check, 30_000);
     return () => clearInterval(timer);
   }, [kind, status.state]);
+
+  // Renewing a sign-in that lasts an hour (Google's) without asking: in a hidden frame shortly before it runs
+  // out, which needs no click but only works where the browser lets the frame see the Google sign-in; failing
+  // that, on the next click anywhere (a window that opens and closes by itself). If both fail, the banner asks.
+  const [renewals, setRenewals] = useState(0);
+  const needsSignIn = status.state === 'needs-permission';
+  const syncOff = status.state === 'off';
+  useEffect(() => {
+    const provider = kind && kind !== 'folder' ? cloudProvider(kind) : undefined;
+    const renew = provider?.renew;
+    const tokens = provider && loadTokens(provider.id);
+    if (!provider || !renew || !tokens || tokens.refresh || syncOff) return;
+    let cancelled = false;
+    const renewed = () => {
+      if (cancelled) return;
+      if (needsSignIn) activate(provider.target(), provider.id);
+      setRenewals((n) => n + 1);
+    };
+    const onClick = (e: MouseEvent) => {
+      // A sign-in button opens the full sign-in itself.
+      if ((e.target as Element).closest?.('[data-signin]')) return;
+      document.removeEventListener('click', onClick, true);
+      renew('popup').then(renewed, () => {});
+    };
+    const timer = setTimeout(
+      () => renew('frame').then(renewed, () => !cancelled && document.addEventListener('click', onClick, true)),
+      Math.max(0, tokens.expiresAt - RENEW_BEFORE_MS - Date.now())
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [kind, needsSignIn, syncOff, renewals, activate]);
 
   const fail = (err: unknown) => {
     if ((err as Error).name !== 'AbortError') setStatus({ state: 'error', place: placeOf(kind), message: (err as Error).message });

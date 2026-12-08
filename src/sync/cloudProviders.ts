@@ -1,5 +1,5 @@
 import { CLOUD_CLIENT_IDS } from '../cloudConfig';
-import { pkcePair, redirectUri, signInPopup, tokenRequest } from './oauth';
+import { pkcePair, redirectUri, signInFrame, signInPopup, tokenRequest } from './oauth';
 import { FILE_NAME, type SyncTarget } from './target';
 import { authorizedFetch, failure, forgetTokens, loadTokens, saveTokens } from './tokens';
 
@@ -13,6 +13,11 @@ export interface CloudProvider {
   configured: () => boolean;
   /** Opens the provider's sign-in popup; must run from a click. */
   signIn: () => Promise<void>;
+  /**
+   * For sign-ins that can't renew themselves (Google's last an hour): gets a new one without asking, while
+   * the user is still signed in to the provider. 'frame' needs no click; 'popup' must run from one.
+   */
+  renew?: (how: 'frame' | 'popup') => Promise<void>;
   /** A target using the stored sign-in (it throws NeedsSignIn once that lapses). */
   target: () => SyncTarget;
   signOut: () => void;
@@ -139,6 +144,31 @@ const onedrive: CloudProvider = {
 const GOOGLE_FILE_KEY = 'mdnotes.cloud.google.fileId';
 const GOOGLE_ACCOUNT_KEY = 'mdnotes.cloud.google.account';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+
+/** Google's sign-in address. `quiet`: show no screens; Google answers at once, with a token or an error. */
+function googleAuthorizeUrl(quiet: boolean) {
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  const account = localStorage.getItem(GOOGLE_ACCOUNT_KEY);
+  const params: Record<string, string> = {
+    client_id: clientId('google'),
+    redirect_uri: redirectUri(),
+    response_type: 'token',
+    scope: 'https://www.googleapis.com/auth/drive.file email',
+    include_granted_scopes: 'true',
+    // Naming the account lets Google skip the account chooser when signing in again.
+    ...(account ? { login_hint: account } : {}),
+    ...(quiet ? { prompt: 'none' } : {}),
+  };
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  return url;
+}
+
+function saveGoogleToken(returned: URLSearchParams) {
+  const access = returned.get('access_token');
+  if (!access) throw new Error('Google sent no sign-in.');
+  saveTokens('google', { access_token: access, expires_in: Number(returned.get('expires_in') ?? 3600) });
+  return access;
+}
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const google: CloudProvider = {
   id: 'google',
@@ -146,25 +176,16 @@ const google: CloudProvider = {
   location: 'Google Drive › Markdown Notes',
   configured: () => !!clientId('google'),
   async signIn() {
-    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    const account = localStorage.getItem(GOOGLE_ACCOUNT_KEY);
-    const params: Record<string, string> = {
-      client_id: clientId('google'),
-      redirect_uri: redirectUri(),
-      response_type: 'token',
-      scope: 'https://www.googleapis.com/auth/drive.file email',
-      include_granted_scopes: 'true',
-      // Naming the account lets Google skip the account chooser when signing in again.
-      ...(account ? { login_hint: account } : {}),
-    };
-    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    const returned = await signInPopup(url);
-    const access = returned.get('access_token') ?? '';
-    saveTokens('google', { access_token: access, expires_in: Number(returned.get('expires_in') ?? 3600) });
+    const returned = await signInPopup(googleAuthorizeUrl(false));
+    const access = saveGoogleToken(returned);
     const info = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${access}` } })
       .then((r) => (r.ok ? (r.json() as Promise<{ email?: string }>) : null))
       .catch(() => null);
     if (info?.email) localStorage.setItem(GOOGLE_ACCOUNT_KEY, info.email);
+  },
+  async renew(how) {
+    const url = googleAuthorizeUrl(true);
+    saveGoogleToken(await (how === 'frame' ? signInFrame(url) : signInPopup(url, true)));
   },
   signOut() {
     forgetTokens('google');

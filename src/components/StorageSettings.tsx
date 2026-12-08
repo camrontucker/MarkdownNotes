@@ -42,7 +42,7 @@ export function StorageSettings({ sync }: { sync: Sync }) {
       {connected ? (
         <div className="settings-buttons">
           {status.state === 'needs-permission' && (
-            <button className="primary" onClick={() => void sync.resume()}>
+            <button className="primary" data-signin onClick={() => void sync.resume()}>
               <Icon name="log-in" />
               {kind === 'folder' ? 'Resume syncing' : 'Sign in again'}
             </button>
@@ -63,7 +63,7 @@ export function StorageSettings({ sync }: { sync: Sync }) {
           {CLOUD_PROVIDERS.map((provider) => {
             const disabled = !cloudOk || !provider.configured();
             return (
-              <button key={provider.id} className="storage-option" disabled={disabled} onClick={() => void sync.connect(provider.id)}>
+              <button key={provider.id} className="storage-option" data-signin disabled={disabled} onClick={() => void sync.connect(provider.id)}>
                 <ProviderIcon kind={provider.id} size={20} />
                 <span className="storage-option-text">
                 <strong>Sign in to {provider.name}</strong>

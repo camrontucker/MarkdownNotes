@@ -27,7 +27,7 @@ export function SyncBanner({ sync }: { sync: Sync }) {
     <div className={`sync-banner ${stopped ? 'stopped' : ''}`} role="status">
       <ProviderIcon kind={kind} size={16} />
       <span className="sync-banner-text">{message}</span>
-      <button className="sync-banner-action" onClick={() => void sync.resume()}>
+      <button className="sync-banner-action" data-signin onClick={() => void sync.resume()}>
         {folder ? 'Allow access' : 'Sign in'}
       </button>
       <button className="sync-banner-close" title="Dismiss" aria-label="Dismiss" onClick={() => setDismissed(reason)}>
