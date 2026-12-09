@@ -69,7 +69,14 @@ function App() {
     const lockId = lockToOpen(startRoute.note);
     return lockId ? { folderId: lockId, mode: 'unlock' } : null;
   });
-  const cancelPin = useCallback(() => setPinPrompt(null), []);
+  /** Runs when the PIN prompt closes (set or cancelled); a new locked folder starts its rename then. */
+  const afterPin = useRef<(() => void) | null>(null);
+  const closePin = useCallback(() => {
+    setPinPrompt(null);
+    afterPin.current?.();
+    afterPin.current = null;
+  }, []);
+  const cancelPin = closePin;
   const [pendingUnlock, setPendingUnlock] = useState<string | null>(null);
   const cancelRemoveLock = useCallback(() => setPendingUnlock(null), []);
   /** The open panel; it's also in the address, so #trash, #archive and #settings open it directly. */
@@ -190,9 +197,12 @@ function App() {
     return item.type === 'note' || ![...contentsOf(item.id).folderIds].some((id) => folders.find((f) => f.id === id)?.lock);
   }
 
-  function folderLock(folderId: string, action: 'set' | 'unlock' | 'change' | 'lock' | 'remove') {
-    if (action === 'set' || action === 'unlock' || action === 'change') setPinPrompt({ folderId, mode: action });
-    else if (action === 'lock') void store.lockNow(folderId);
+  function folderLock(folderId: string, action: 'set' | 'unlock' | 'change' | 'lock' | 'remove', then?: () => void) {
+    afterPin.current = null;
+    if (action === 'set' || action === 'unlock' || action === 'change') {
+      afterPin.current = then ?? null;
+      setPinPrompt({ folderId, mode: action });
+    } else if (action === 'lock') void store.lockNow(folderId);
     else setPendingUnlock(folderId);
   }
 
@@ -539,7 +549,7 @@ function App() {
               if (!(await store.changePin(pinPrompt.folderId, pin))) return 'Unlock the folder first.';
             }
             else if (!(await store.unlock(pinPrompt.folderId, pin))) return 'Wrong PIN.';
-            setPinPrompt(null);
+            closePin();
             return null;
           }}
         />

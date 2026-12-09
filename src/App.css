@@ -65,6 +65,31 @@
   background: var(--accent-hover);
 }
 
+/* The + button and its arrow, joined into one split button. */
+.new-note-split {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.new-note-split .new-note-btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.new-note-split .new-note-more {
+  width: 18px;
+  border-radius: 0 6px 6px 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.new-note-split .new-note-more.open {
+  background: var(--accent-hover);
+}
+
+.new-note-more .icon {
+  width: 13px;
+  height: 13px;
+}
+
 .icon-btn {
   width: 24px;
   height: 24px;

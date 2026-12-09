@@ -49,7 +49,8 @@ interface SidebarProps {
   canLock: (folderId: string) => boolean;
   /** Whether an item may move into a folder, as far as locks go. */
   canMoveInto: (item: ItemRef, target: Target) => boolean;
-  onFolderLock: (folderId: string, action: 'set' | 'unlock' | 'change' | 'lock' | 'remove') => void;
+  /** `then` runs when a PIN prompt closes, whether the PIN was entered or not. */
+  onFolderLock: (folderId: string, action: 'set' | 'unlock' | 'change' | 'lock' | 'remove', then?: () => void) => void;
 }
 
 const indent = (depth: number) => ({ paddingLeft: 12 + depth * 18 });
@@ -88,6 +89,7 @@ export function Sidebar({
 }: SidebarProps) {
   const mobile = useMediaQuery(MOBILE_QUERY);
   const [notesMenu, setNotesMenu] = useState<{ x: number; y: number } | null>(null);
+  const [kindsMenu, setKindsMenu] = useState<{ x: number; y: number } | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
@@ -156,10 +158,12 @@ export function Sidebar({
       run: () => createNoteIn(folderId, t.id),
     }));
 
-  function createFolderIn(parentId: Target) {
+  function createFolderIn(parentId: Target, locked = false) {
     const id = onCreateFolder(parentId);
     openFolders(pathTo(folders, parentId));
-    setRenaming({ type: 'folder', id });
+    // A locked one asks for its PIN first, then gets its name (a cancelled PIN leaves a plain folder).
+    if (locked) onFolderLock(id, 'set', () => setRenaming({ type: 'folder', id }));
+    else setRenaming({ type: 'folder', id });
   }
 
   function actionsFor(item: ItemRef): RowAction[] {
@@ -478,12 +482,22 @@ export function Sidebar({
       <div className="sidebar-header">
         <h1>Notes</h1>
         <div className="sidebar-header-actions">
-          <button className="new-note-btn" title="New note" onClick={() => createNoteIn(null)}>
-            +
-          </button>
-          <button className="square-btn" title="New folder" onClick={() => createFolderIn(null)}>
-            <Icon name="folder" />
-          </button>
+          <div className="new-note-split">
+            <button className="new-note-btn" title="New note" onClick={() => createNoteIn(null)}>
+              +
+            </button>
+            <button
+              className={`new-note-btn new-note-more ${kindsMenu ? 'open' : ''}`}
+              title="New note of another kind, or a folder"
+              onClick={(e) => {
+                if (kindsMenu) return setKindsMenu(null);
+                const rect = e.currentTarget.parentElement!.getBoundingClientRect();
+                setKindsMenu({ x: rect.left, y: rect.bottom + 4 });
+              }}
+            >
+              <Icon name="chevron-down" />
+            </button>
+          </div>
           <button
             className={`square-btn ${notesMenu ? 'open' : ''}`}
             title="More"
@@ -557,14 +571,26 @@ export function Sidebar({
       {status && <div className={`drag-status ${status.tone}`}>{status.message}</div>}
       {footer}
       {menu && <ContextMenu x={menu.x} y={menu.y} actions={actionsFor(menu.item)} onClose={closeMenu} />}
+      {kindsMenu && (
+        <ContextMenu
+          x={kindsMenu.x}
+          y={kindsMenu.y}
+          onClose={() => setKindsMenu(null)}
+          actions={[
+            { label: 'New Markdown note', icon: <Icon name="markdown" />, run: () => createNoteIn(null) },
+            ...otherKinds(null),
+            { label: 'New folder', icon: <Icon name="folder" />, run: () => createFolderIn(null), divider: true },
+            { label: 'New locked folder', icon: <Icon name="lock" />, run: () => createFolderIn(null, true) },
+          ]}
+        />
+      )}
       {notesMenu && (
         <ContextMenu
           x={notesMenu.x}
           y={notesMenu.y}
           onClose={() => setNotesMenu(null)}
           actions={[
-            ...otherKinds(null),
-            { label: 'Export all notes', icon: <Icon name="download" />, run: onExport, divider: true },
+            { label: 'Export all notes', icon: <Icon name="download" />, run: onExport },
             { label: 'Import notes…', icon: <Icon name="upload" />, run: () => importInput.current?.click() },
             { label: 'Trash', icon: <Icon name="trash" />, run: onOpenTrash, divider: true },
           ]}
