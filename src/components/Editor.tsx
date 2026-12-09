@@ -19,6 +19,8 @@ import { useStoredBoolean, useStoredNumber } from '../storage';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
 import { CopyButton, type CopyData } from './CopyButton';
+import { CopyMenu } from './CopyMenu';
+import { htmlToPlainText, textFormats, type CopyFormat } from '../copyFormats';
 import { Icon } from './Icon';
 import { ResizeHandle } from './ResizeHandle';
 import { TableTools } from './TableTools';
@@ -410,6 +412,22 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
     else view.dispatch({ selection: EditorSelection.range(range.from, range.to) });
   }
 
+  const markdownText = () => editorRef.current?.view?.state.doc.toString() ?? content;
+  /** "Copy as …" for a Markdown note: the preview (with its diagrams drawn) when it's showing, else freshly rendered. */
+  function markdownFormats(): CopyFormat[] {
+    const rendered = previewRef.current?.innerHTML ?? renderMarkdown(markdownText());
+    return [
+      {
+        label: 'Copy as formatted text',
+        title: 'Headings, bold, lists and tables kept, for Word, Outlook, Google Docs or Teams',
+        copy: () => ({ text: htmlToPlainText(rendered), html: rendered }),
+      },
+      { label: 'Copy as plain text', title: 'The words only, with the Markdown marks (#, **, -) taken out', copy: () => ({ text: htmlToPlainText(rendered) }) },
+      { label: 'Copy as HTML', title: 'The HTML source, for a web page or an email template', copy: () => ({ text: renderMarkdown(markdownText()) }) },
+      ...textFormats(markdownText(), 'markdown'),
+    ];
+  }
+
   return (
     <div className="editor-area">
       <Toolbar
@@ -419,6 +437,7 @@ export function Editor({ content, onChange, theme, diagramStyle, settingsButton,
         onLock={toggleLock}
         noteButtons={
           <>
+            <CopyMenu title="Copy markdown" data={() => ({ text: markdownText() })} formats={markdownFormats} />
             {typeButton}
             {historyButton}
           </>

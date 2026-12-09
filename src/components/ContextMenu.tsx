@@ -4,6 +4,8 @@ import { Popover } from './Popover';
 export interface MenuAction {
   label: string;
   icon?: ReactNode;
+  /** A tooltip saying more than the label. */
+  title?: string;
   danger?: boolean;
   /** Either an action to run, or a submenu that opens to the side on hover. */
   run?: () => void;
@@ -66,6 +68,7 @@ function MenuItems({ actions, layout, onClose, onPreviewEnd }: MenuItemsProps) {
     >
       <button
         className={`${action.danger ? 'danger' : ''} ${openSubmenu === action.label ? 'open' : ''} ${action.active ? 'active' : ''}`}
+        title={action.title}
         onClick={() => {
           if (action.submenu) return setOpenSubmenu(action.label);
           action.run?.();

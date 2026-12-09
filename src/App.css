@@ -611,6 +611,30 @@ body.resizing {
   padding-right: 3px;
 }
 
+/* A tool with an arrow beside it for more choices, e.g. Copy and "Copy as …". */
+.split-tool {
+  display: inline-flex;
+  align-items: center;
+}
+
+.split-tool .tool-btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tool-btn.split-arrow {
+  min-width: 14px;
+  width: 14px;
+  padding: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.tool-btn.split-arrow .icon {
+  width: 12px;
+  height: 12px;
+}
+
 .tool-label {
   min-width: 78px;
   text-align: left;

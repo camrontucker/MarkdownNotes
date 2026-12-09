@@ -10,7 +10,9 @@ import { loadYaml, parseJson, parseYaml, type Json, type Parsed, type YamlModule
 import type { NoteType } from '../types';
 import { MOBILE_QUERY, useMediaQuery } from '../useMediaQuery';
 import type { Theme } from '../useTheme';
-import { copyToClipboard, CopyButton } from './CopyButton';
+import { CopyButton } from './CopyButton';
+import { CopyMenu } from './CopyMenu';
+import { tableFormats, tableRows, textFormats, valueFormats, type CopyFormat } from '../copyFormats';
 import { Icon, type IconName } from './Icon';
 import { JsonTree } from './JsonTree';
 import { CsvTable } from './CsvTable';
@@ -18,7 +20,7 @@ import { XmlTree } from './XmlTree';
 import { xml as xmlLanguage } from '@codemirror/lang-xml';
 import { applyXmlOp, formatXml, parseXml, xmlToJson } from '../xml';
 import { applyJsonOp, applyYamlOp, writeJsonLike, type TreeOp } from '../treeEdit';
-import { parseCsv, rowsToCsv, rowsToMarkdown, rowsToObjects, type CsvData } from '../csv';
+import { parseCsv, rowsToCsv, rowsToObjects, type CsvData } from '../csv';
 import { redo, undo } from '@codemirror/commands';
 import { ResizeHandle } from './ResizeHandle';
 import { MobileToolbar } from './MobileToolbar';
@@ -83,47 +85,53 @@ interface ToolInput {
 }
 
 /**
- * A toolbar action that needs valid content: `rewrite` replaces the note (undoably), `copy` puts text
- * on the clipboard. `needsYaml` tools wait for the YAML library.
+ * A toolbar action that needs valid content: `rewrite` replaces the note (undoably). `needsYaml` tools
+ * wait for the YAML library. (Copying, and "Copy as …", is the copy button's menu: see copyFormatsFor.)
  */
 interface Tool {
   label: string;
   title: string;
   icon: IconName;
-  /** Short text shown next to the icon, where the icon alone wouldn't say what it does. */
-  short?: string;
   needsYaml?: boolean;
-  rewrite?: (input: ToolInput) => string;
-  copy?: (input: ToolInput) => string;
+  rewrite: (input: ToolInput) => string;
 }
 
 const JSON_TOOLS: Tool[] = [
   { label: 'Format', icon: 'indent', title: 'Format with 2-space indents', rewrite: ({ value }) => JSON.stringify(value, null, 2) + '\n' },
   { label: 'Compact', icon: 'fold-line', title: 'Put it all on one line', rewrite: ({ value }) => JSON.stringify(value) },
   { label: 'Sort keys', icon: 'sort-az', title: 'Sort object keys A–Z, at every level', rewrite: ({ value }) => JSON.stringify(sortKeys(value), null, 2) + '\n' },
-  { label: 'Copy as YAML', icon: 'copy', short: 'YAML', title: 'Copy this JSON as YAML', needsYaml: true, copy: ({ value, yaml }) => yaml!.stringify(value) },
 ];
 
 // YAML rewrites go through the parsed document, so comments are kept.
 const YAML_TOOLS: Tool[] = [
   { label: 'Format', icon: 'indent', title: 'Tidy indents and spacing (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => yaml!.parseDocument(text).toString() },
   { label: 'Sort keys', icon: 'sort-az', title: 'Sort keys A–Z, at every level (comments are kept)', needsYaml: true, rewrite: ({ text, yaml }) => sortYaml(yaml!, text) },
-  { label: 'Copy as JSON', icon: 'copy', short: 'JSON', title: 'Copy this YAML as formatted JSON', copy: ({ value }) => JSON.stringify(value, null, 2) },
-];
-
-const CSV_TOOLS: Tool[] = [
-  { label: 'Copy as JSON', icon: 'copy', short: 'JSON', title: 'Copy the rows as JSON objects, keyed by the first row', copy: ({ value }) => JSON.stringify(value, null, 2) },
-  { label: 'Copy as Markdown', icon: 'copy', short: 'Markdown', title: 'Copy as a Markdown table, to paste into a note', copy: ({ rows }) => rowsToMarkdown(rows) },
 ];
 
 // XML rewrites keep comments, CDATA and the <?xml?> line.
 const XML_TOOLS: Tool[] = [
   { label: 'Format', icon: 'indent', title: 'Indent each element on its own line', rewrite: ({ doc, text }) => formatXml(doc!, text) },
   { label: 'Compact', icon: 'fold-line', title: 'Remove the indents and line breaks between elements', rewrite: ({ doc, text }) => formatXml(doc!, text, '') },
-  { label: 'Copy as JSON', icon: 'copy', short: 'JSON', title: 'Copy as JSON: attributes as "@name", text as "#text", repeated elements as lists', copy: ({ value }) => JSON.stringify(value, null, 2) },
 ];
 
-const TOOLS: Partial<Record<NoteType, Tool[]>> = { json: JSON_TOOLS, yaml: YAML_TOOLS, csv: CSV_TOOLS, xml: XML_TOOLS };
+const TOOLS: Partial<Record<NoteType, Tool[]>> = { json: JSON_TOOLS, yaml: YAML_TOOLS, xml: XML_TOOLS };
+
+/** The "Copy as …" menu for a note: conversions of its parsed value (when it's valid), then of its text. */
+function copyFormatsFor(type: NoteType, text: string, parsed: Parsed | undefined, rows: string[][]): CopyFormat[] {
+  const value = parsed && 'value' in parsed ? parsed.value : undefined;
+  const formats: CopyFormat[] = [];
+  if (value !== undefined) {
+    if (type === 'csv') {
+      formats.push(...valueFormats(value, null), ...tableFormats(rows, { csv: false }).map((f, i) => ({ ...f, divider: i === 0 })));
+    } else {
+      formats.push(...valueFormats(value, type === 'json' ? 'json' : type === 'yaml' ? 'yaml' : null));
+      // A list of objects is a table too.
+      const table = tableRows(value);
+      if (table) formats.push(...tableFormats(table).map((f, i) => ({ ...f, divider: i === 0 })));
+    }
+  }
+  return [...formats, ...textFormats(text, type === 'text' ? '' : type)];
+}
 const FORMAT_NAME: Partial<Record<NoteType, string>> = { json: 'JSON', yaml: 'YAML', csv: 'CSV', xml: 'XML' };
 
 /** Marks where the browser's XML reader stopped (it reports a line, not an exact spot). */
@@ -303,8 +311,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
   function runTool(tool: Tool) {
     if (!parsed || !('value' in parsed) || (tool.needsYaml && !yaml)) return;
     const input = { text: content, value: parsed.value, rows: csv && 'rows' in csv ? csv.rows : [], doc: xml && 'doc' in xml ? xml.doc : null, yaml };
-    if (tool.rewrite) rewrite(tool.rewrite(input));
-    else if (tool.copy) void copyToClipboard({ text: tool.copy(input) });
+    rewrite(tool.rewrite(input));
   }
 
   const viewName = type === 'csv' ? 'Table view' : 'Tree view';
@@ -320,12 +327,18 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       onClick={() => runTool(tool)}
     >
       <Icon name={tool.icon} />
-      {tool.short && <span className="tool-short">{tool.short}</span>}
     </button>
   );
-  const rewriteTools = tools.filter((t) => t.rewrite);
-  const copyTools = tools.filter((t) => t.copy);
+  const rewriteTools = tools;
   const view = () => editorRef.current?.view;
+  const editorText = () => view()?.state.doc.toString() ?? content;
+  const copyMenu = (
+    <CopyMenu
+      title={`Copy ${format ?? 'text'}`}
+      data={() => ({ text: editorText() })}
+      formats={() => copyFormatsFor(type, editorText(), parsed, csv && 'rows' in csv ? csv.rows : [])}
+    />
+  );
   const historyTools = (
     <div className="format-group">
       <button className="tool-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={locked} onClick={() => view() && undo(view()!)}>
@@ -378,7 +391,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       }
       more={
         <>
-          {copyTools.length > 0 && <div className="format-group">{copyTools.map(toolButton)}</div>}
+          <div className="format-group">{copyMenu}</div>
           <div className="format-group">
             {typeButton}
             {historyButton}
@@ -393,6 +406,7 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
       onLock={toggleLock}
       common={
         <div className="format-group">
+          {copyMenu}
           {typeButton}
           {historyButton}
         </div>
@@ -411,10 +425,11 @@ export default function CodeNoteEditor({ type, content, onChange, theme, typeBut
             <>
               {historyTools}
               {rewriteTools.length > 0 && <div className="format-group">{rewriteTools.map(toolButton)}</div>}
-              {copyTools.length > 0 && <div className="format-group">{copyTools.map(toolButton)}</div>}
+              <div className="format-group">{copyMenu}</div>
               <div className="format-group">{statusBadge}</div>
             </>
           )}
+          {!structured && <div className="format-group">{copyMenu}</div>}
         </div>
         <div className="toolbar-right">
           {typeButton}
